@@ -1,33 +1,23 @@
 FROM python:3.12-slim
 
-# Prevent Python from writing .pyc files and buffer stdout/stderr
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-# Install system dependencies required for pyscard, pcscd, libusb, and build tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    python3-dev \
-    swig \
-    pkg-config \
-    libpcsclite-dev \
-    pcscd \
-    libusb-1.0-0-dev \
-    libudev-dev \
-    && rm -rf /var/lib/apt/lists/*
+    build-essential python3-dev swig pkg-config \
+    libpcsclite-dev pcscd libccid libusb-1.0-0 libudev-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /var/run/pcscd
 
-# Copy and install python dependencies first for efficient docker caching
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
 
-# Copy application source code
 COPY . .
 
-# Expose Flask / SocketIO port
 EXPOSE 5000
 
-# Start smart card daemon (pcscd) in background, then start Flask app
-CMD service pcscd start && python app.py
+# pcscd ko background me bina auto-exit ke chalao
+#CMD bash -c "rm -rf /var/run/pcscd/* && pcscd --foreground & sleep 3 && python app.py"
+# Tumhare Dockerfile me CMD change karo:
+CMD ["bash", "-c", "rm -rf /var/run/pcscd/* && mkdir -p /var/run/pcscd && service dbus start && pcscd --foreground --disable-polkit --apdu & sleep 3 && python app.py"]

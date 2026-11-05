@@ -4,6 +4,7 @@ flask==3.0.3
 flask-socketio==5.3.6
 flask-cors==4.0.1
 flask-sqlalchemy==3.1.1
+psycopg2-binary==2.9.10
 
 # Async server
 eventlet==0.36.1
@@ -27,7 +28,7 @@ colorama==0.4.6
 
 # Image lib
 Pillow==11.1.0
-
+pillow-heif>=0.18.0
 
 # Optional - for future enhancements
 # For Aadhaar/ID card parsing

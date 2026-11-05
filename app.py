@@ -63,6 +63,7 @@ from flask import Flask, render_template, jsonify, request
 from flask_socketio import SocketIO, emit
 from flask_cors import CORS
 import threading, time, os
+import psycopg2
 from acr1281_reader import ACR1281Service
 
 app = Flask(__name__)
@@ -70,6 +71,17 @@ CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 service = ACR1281Service()
 scan_lock = threading.Lock()          # reader ko ek time par ek hi thread use kare
+
+
+def get_db_connection():
+    db_conn = psycopg2.connect(
+        dbname="smartcard", 
+        user="postgres", 
+        password="postgres@1502",  # <-- Yahan apna sahi password daalein
+        host="localhost",
+        port=5432
+    )
+    return db_conn
 
 
 @app.route('/')
@@ -120,6 +132,7 @@ def handle_connect():
 def background_loop():
     last_uid = None
     last_status = None
+    db_conn = get_db_connection()
     while True:
         try:
             st = service.get_status()
@@ -128,21 +141,49 @@ def background_loop():
                 last_status = st
 
             with scan_lock:
-                card = service.scan_card()
+                card = service.scan_card(db_conn)
 
-            if card:
+            if card and card.get('userdata'):
                 if card['uid'] != last_uid:
                     socketio.emit('card_detected', card)
                     last_uid = card['uid']
-            elif last_uid is not None:
-                socketio.emit('waiting_for_card', {})
-                last_uid = None
+            else:
+                if last_uid is not None:
+                    socketio.emit('waiting_for_card', {})
+                    last_uid = None
         except Exception as e:
             print("Loop error:", e)
             time.sleep(2)
         time.sleep(0.5)
 
 
+# @app.route('/api/write_from_db', methods=['POST'])
+# def write_from_db():
+#     data = request.get_json()
+#     roll_no = data.get('roll_no')
+
+#     conn = get_db_connection()
+#     cur = conn.cursor()
+#     cur.execute("SELECT * FROM cards WHERE roll_no = %s", (roll_no,))
+#     row = cur.fetchone()
+#     if not row:
+#         return jsonify({"status":"error", "message": f"roll_no {roll_no} not found in database"}), 404
+
+#     cols = [desc[0] for desc in cur.description]
+#     user_data = dict(zip(cols, row))        
+#     cur.close()
+#     conn.close()
+
+#     success = service.write_from_db(user_data)
+#     if success:
+#         return jsonify({"status":"success", "message": f"6 fiels me data write ho gaya for roll_no {roll_no}", "userdata": user_data})
+#     else:
+#         return jsonify({"status":"error", "message": f"write failed for roll_no {roll_no}"}), 500
+
+
+
+
+    
 if __name__ == '__main__':
     threading.Thread(target=background_loop, daemon=True).start()
     socketio.run(app, host=os.environ.get('HOST', '0.0.0.0'), port=5000, allow_unsafe_werkzeug=True)
