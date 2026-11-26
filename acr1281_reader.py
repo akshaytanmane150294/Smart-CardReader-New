@@ -326,75 +326,279 @@ class ACR1281Service:
     # =========================================================================
     # 5. Verify and Create MF 
     # =========================================================================
+    # def Verify_and_create_mf(self, conn, db_conn):
+    #     """
+    #     Flow as per design:
+    #     1. Check MF
+    #     2. If NOT MF -> Create MF -> Create all 6 files -> Write user data
+    #     3. If MF -> Check all 6 files (missing files create karo)
+    #     """
+    #     FCP_DEFS = {
+    #         # ===== EF 01: PIN File (File ID: 0001 ) =====
+    #         "01": ("0001", "6214820101830200018A01018C087FFF000000000000"),
+    #         # ===== EF 02: Keys File (File ID: 0002 ) =====
+    #         "02": ("0002", "6214820101830200028A01018C087FFF000000000000"),
+    #         # ===== EF 03: File Permission (File ID: 0003 ) =====
+    #         "03": ("0003", "6214820101830200038A01018C087FFF000000000000"),
+    #         # ===== EF 04: Profile Data (File ID: 0004 ) =====
+    #         "04": ("0004", "6214820101830200048A01018C087FFF000000000000"),
+    #         # ===== EF 05: Other Data (File ID: 0005 ) =====
+    #         "05": ("0005", "6214820101830200058A01018C087FFF000000000000"),
+    #         # ===== EF 06: Fingerprint (File ID: 0006 ) =====
+    #         "06": ("0006", "6214820101830200068A01018C087FFF000000000000"),
+    #         # ===== EF 07: User Data (File ID: 0007 ) =====
+    #         "07": ("0007", "6212820101830200078002140D8A01018C020100"),
+    #         # ===== EF 08: Biometric (File ID: 0008 ) =====
+    #         "08": ("0008", "6212820101830200088002140D8A01018C020100"),
+    #         # ===== EF 09: Complete Data (File ID: 0009 ) =====
+    #         "09": ("0009", "6212820101830200098002140D8A01018C020100")
+    #     }
+    #     # Step 1: MF check karo
+    #     mf_present = self.check_mf_exists(conn)
+    #     formatted_files = []
+
+    #     if not mf_present:
+    #         print("\n[Card Flow]: MF NOT found! Creating New Card Architecture...")
+
+    #         # Step 2: MF Create karo
+    #         if not self.create_mf(conn):
+    #             print("[Error]: MF creation failed!")
+    #             return False
+
+    #         # Step 3: Saari 6 files create karo
+    #         print("[Card Flow]: Creating all 6 files...")
+
+    #         for key, (fid, fcp) in FCP_DEFS.items():
+    #             print(f"Creating File {key} ({fid})...")
+    #             createdFile = self.create_file_common(conn, fid, fcp)
+    #             if createdFile == True:
+    #                 self.write_from_db(conn, fid, fcp, db_conn)
+              
+    #         return True
+    #     else:
+    #         print("\n[Card Flow]: MF -> YES (Present). Checking all 6 files...")
+    #         # Step 5: Agar MF pehle se hai to saari 6 files check karo
+    #         files_status = self.check_all_6_files(conn)
+    #         formatted_files = []
+    #         # Jo files nahi hain, unhe create karo
+    #         for key, info in files_status.items():
+    #             fid, fcp = FCP_DEFS[key]
+    #             if not info["exists"]:
+    #                 print(f"Missing file detected: {key} ({info['desc']}). Creating now...")
+    #                 fid, fcp = FCP_DEFS[key]
+    #                 createdFile = self.create_file_common(conn, fid, fcp)
+    #                 if createdFile == True:
+    #                     self.write_from_db(conn, fid, fcp, db_conn)
+    #             # elif fid == "0008":
+    #             #     self.write_from_db(conn, fid, fcp, db_conn)
+
+    #             formatted_files.append({
+    #                 "file_id": info["file_id"],
+    #                 "name": f"File {key} - {info['desc']}",
+    #                 "label": f"{info['desc']} • {'EXISTS' if info['exists'] else 'NOT FOUND'}",
+    #                 "exists": info["exists"]
+    #             })
+    #         return formatted_files
+    
+
+    # =========================================================================
+    # 5. Verify and Create MF 
+    # =========================================================================
     def Verify_and_create_mf(self, conn, db_conn):
         """
-        Flow as per design:
-        1. Check MF
-        2. If NOT MF -> Create MF -> Create all 6 files -> Write user data
-        3. If MF -> Check all 6 files (missing files create karo)
+        1. Check MF (3F00)
+        2. Blank card hai to saari files create karega -> status: 'CREATED'
+        3. MF pehle se hai to check karega:
+        - Jo pehle se hai -> status: 'ALREADY EXISTS'
+        - Jo missing thi aur bani -> status: 'CREATED'
         """
         FCP_DEFS = {
-            # ===== EF 01: PIN File (File ID: 0001 ) =====
-            "01": ("0001", "6214820101830200018A01018C087FFF000000000000"),
-            # ===== EF 02: Keys File (File ID: 0002 ) =====
-            "02": ("0002", "6214820101830200028A01018C087FFF000000000000"),
-            # ===== EF 03: File Permission (File ID: 0003 ) =====
-            "03": ("0003", "6214820101830200038A01018C087FFF000000000000"),
-            # ===== EF 04: Profile Data (File ID: 0004 ) =====
-            "04": ("0004", "6214820101830200048A01018C087FFF000000000000"),
-            # ===== EF 05: Other Data (File ID: 0005 ) =====
-            "05": ("0005", "6214820101830200058A01018C087FFF000000000000"),
-            # ===== EF 06: Fingerprint (File ID: 0006 ) =====
-            "06": ("0006", "6214820101830200068A01018C087FFF000000000000"),
-            # ===== EF 07: User Data (File ID: 0007 ) =====
-            "07": ("0007", "6212820101830200078002140D8A01018C020100"),
-            # ===== EF 08: Biometric (File ID: 0008 ) =====
-            "08": ("0008", "6212820101830200088002140D8A01018C020100"),
-            # ===== EF 09: Complete Data (File ID: 0009 ) =====
-            "09": ("0009", "6212820101830200098002140D8A01018C020100")
+            "01": ("0001", "6214820101830200018A01018C087FFF000000000000", "Pin"),
+            "02": ("0002", "6214820101830200028A01018C087FFF000000000000", "Keys"),
+            "03": ("0003", "6214820101830200038A01018C087FFF000000000000", "File Permission"),
+            "04": ("0004", "6214820101830200048A01018C087FFF000000000000", "Profile Data"),
+            "05": ("0005", "6214820101830200058A01018C087FFF000000000000", "Other Data"),
+            "06": ("0006", "6214820101830200068A01018C087FFF000000000000", "Fingerprint"),
+            "07": ("0007", "6212820101830200078002140D8A01018C020100", "User Data"),
+            "08": ("0008", "6212820101830200088002140D8A01018C020100", "Biometric"),
+            "09": ("0009", "6212820101830200098002140D8A01018C020100", "Complete Data")
         }
+
+        formatted_files = []
+
         # Step 1: MF check karo
         mf_present = self.check_mf_exists(conn)
-        
+
+        # -----------------------------------------------------------------
+        # CASE 1: Card Blank hai (MF nahi mila) -> Saari nayi banengi
+        # -----------------------------------------------------------------
         if not mf_present:
             print("\n[Card Flow]: MF NOT found! Creating New Card Architecture...")
-
-            # Step 2: MF Create karo
             if not self.create_mf(conn):
                 print("[Error]: MF creation failed!")
-                return False
+                return []
 
-            # Step 3: Saari 6 files create karo
-            print("[Card Flow]: Creating all 6 files...")
-            for key, (fid, fcp) in FCP_DEFS.items():
+            for key, (fid, fcp, desc) in FCP_DEFS.items():
                 print(f"Creating File {key} ({fid})...")
-                createdFile = self.create_file_common(conn, fid, fcp)
-                if createdFile == True:
+                created = self.create_file_common(conn, fid, fcp)
+                if created:
                     self.write_from_db(conn, fid, fcp, db_conn)
-              
-            return True
+                    status_text = "CREATED"
+                else:
+                    status_text = "FAILED"
+
+                formatted_files.append({
+                    "file_id": fid,
+                    "name": f"File {key} - {desc}",
+                    "label": f"{desc} • {status_text}",
+                    "status": status_text,
+                    "exists": created
+                })
+
+            return formatted_files
+
+        # -----------------------------------------------------------------
+        # CASE 2: MF pehle se hai -> Check karo kaunsi already hai, kaunsi banani hai
+        # -----------------------------------------------------------------
         else:
-            print("\n[Card Flow]: MF -> YES (Present). Checking all 6 files...")
-            # Step 5: Agar MF pehle se hai to saari 6 files check karo
+            print("\n[Card Flow]: MF -> YES (Present). Checking all files...")
             files_status = self.check_all_6_files(conn)
 
-            # Jo files nahi hain, unhe create karo
-            for key, info in files_status.items():
-                fid, fcp = FCP_DEFS[key]
-                if not info["exists"]:
-                    print(f"Missing file detected: {key} ({info['desc']}). Creating now...")
-                    fid, fcp = FCP_DEFS[key]
-                    createdFile = self.create_file_common(conn, fid, fcp)
-                    if createdFile == True:
+            for key, (fid, fcp, desc) in FCP_DEFS.items():
+                info = files_status.get(key, {})
+                already_exists = info.get("exists", False)
+
+                if already_exists:
+                    # Pehle se maujood hai
+                    status_text = "ALREADY EXISTS"
+                    is_ok = True
+                else:
+                    # Missing thi, ab create karo
+                    print(f"Missing file detected: {key} ({desc}). Creating now...")
+                    created = self.create_file_common(conn, fid, fcp)
+                    if created:
                         self.write_from_db(conn, fid, fcp, db_conn)
-                # elif fid == "0008":
-                #     self.write_from_db(conn, fid, fcp, db_conn)
-            return True
+                        status_text = "CREATED"
+                        is_ok = True
+                    else:
+                        status_text = "FAILED"
+                        is_ok = False
+
+                formatted_files.append({
+                    "file_id": fid,
+                    "name": f"File {key} - {desc}",
+                    "label": f"{desc} • {status_text}",
+                    "status": status_text,
+                    "exists": is_ok
+                })
+
+            return formatted_files
+
+
+    def parse_and_extract(self, raw_bytes):
+            """Tumhara bytearray -> dict + photo"""
+            raw = bytes(raw_bytes)
+            # 1. Saare printable strings nikalo (len >= 2 taaki 'B+' miss na ho)
+            strings = []
+            temp = ""
+            for b in raw:
+                if 32 <= b <= 126:  # printable ASCII
+                    temp += chr(b)
+                else:
+                    if len(temp) >= 2:  # <-- Yahan >= 2 kiya hai taaki B+ na chhoote
+                        strings.append(temp.strip())
+                    temp = ""
+            if len(temp) >= 2:
+                strings.append(temp.strip())
+            # 2. Map karo - position se nahi, pattern se
+            # Roll = 8-10 char, alphanumeric, P.. ya number se start
+            # Date = / wala
+            # Name = sabse lamba capital wala
+            
+            parsed = {
+                "uid": strings[0] if len(strings) > 0 else None,
+                "roll_no": strings[1] if len(strings) > 1 else None,
+                "name": strings[2] if len(strings) > 2 else None,
+                "department": strings[3] if len(strings) > 3 else None,
+                "dob": strings[4] if len(strings) > 4 else None,
+                "DateofJoining": strings[5] if len(strings) > 5 else None,
+                "validity": strings[6] if len(strings) > 6 else None,
+                "mobile": strings[7] if len(strings) > 7 else None,
+                "blood_group": strings[8] if len(strings) > 8 else None,
+                "gender": strings[9] if len(strings) > 9 else None,
+                "user_id": strings[10] if len(strings) > 10 else None,
+                "authority": strings[11] if len(strings) > 11 else None,
+                "atr": strings[12] if len(strings) > 12 else None,
+                "all_strings": strings
+            }
+
+            # 3. Photo nikalo (FF D8 se FF D9 tak)
+            photo_bytes = None
+            start = raw.find(b'\xff\xd8')
+            if start != -1:
+                end = raw.find(b'\xff\xd9', start)
+                if end != -1:
+                    photo_bytes = raw[start : end + 2]
+                
+            return parsed, photo_bytes
+
+
+    def read_scosta_file(self, conn):
+            """MF 3F00 -> SFI 4"""
+            
+            try:
+                # # 1. MF Select
+                conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
+                full_file = bytearray()
+                offset = 0
+
+                # # CHUNK = 0x80  # 128 byte ek baar me - safe hai
+                CHUNK = 0xF0  # 240 byte ek baar me - safe hai
+                TOTAL_SIZE = 5133 # tumhara size
+                
+                while offset < TOTAL_SIZE:
+                    # P2 me offset ka low byte
+                    p2 = offset & 0xFF
+
+                    # Offset 256 se kam hai to SFI 4 se padho
+                    if offset < 256:
+                        p1 = 0x89  # 0x80 | 9
+                        cmd = [0x00, 0xB0, p1, p2, CHUNK]
+                    else:
+                        # 256 ke baad SFI wala method fail hota hai
+                        # Isliye bina SFI ke offset se padho
+                        # P1 = offset ka high byte, P2 = low byte
+                        p1 = (offset >> 8) & 0xFF
+                        cmd = [0x00, 0xB0, p1, p2, CHUNK]
+                    data, sw1, sw2 = conn.transmit(cmd)
+                    # 6C = sahi length sw2 me hai
+                    if sw1 == 0x6C:
+                        cmd[-1] = sw2 # Le ko sahi karo
+                        data, sw1, sw2 = conn.transmit(cmd)
+                    # 90 00 = OK, 62 82 = file khatam
+                    if sw1 == 0x90 or sw1 == 0x62:
+                        full_file.extend(data)
+                        offset += len(data)
+                        # print(f"Read {len(data)} bytes, total {offset}/{TOTAL_SIZE}")
+                        # Agar data CHUNK se kam aaya matlab file khatam
+                        if len(data) < CHUNK:
+                            break
+                    else:
+                        print(f"Read fail at offset {offset}: {sw1:02X} {sw2:02X}")
+                        break
+                    # hatana hai, isse loop ruk jayega
+                print(f"Final size: {len(full_file)} bytes")
+                return full_file
+            except Exception as e:
+                print(f"Read error: {e}")
+                return None
+
 
     # =========================================================================
     # 5. Scan Card and Get UID (Card number)
     # =========================================================================
-    def scan_card(self, db_conn):
+
+    def scan_card(self):
         # 1. Reader cache karo (agar pehle se nahi hai)
         if not self.reader:
             self.reader = self.get_reader()
@@ -439,11 +643,22 @@ class ACR1281Service:
             print(f"  ATR: {atr}") 
 
             # SCOSTA File read karo
-            raw_file = self.Verify_and_create_mf(conn, db_conn)
+            raw_file = self.read_scosta_file(conn)
+            
+            parsed, photo_bytes = self.parse_and_extract(raw_file)
+        
+            # 1. photo_bytes ko Base64 string me badlo
+            photo_base64 = None
+            if photo_bytes:
+                import base64
+                photo_base64 = base64.b64encode(photo_bytes).decode('utf-8')
             print("="*50 + "\n")
             card_data = {
                 "uid": uid,
-                "atr": atr
+                "atr": atr,
+                "userdata": parsed,
+                "photo_bytes": photo_base64,  
+                "photo_size": len(photo_bytes) if photo_bytes else 0
             }
 
             # State save karo aur connection OPEN rakho
@@ -463,113 +678,6 @@ class ACR1281Service:
 
 
 
-    # def parse_and_extract(self, raw_bytes):
-    #         """Tumhara bytearray -> dict + photo"""
-    #         raw = bytes(raw_bytes)
-    #         # 1. Saare printable strings nikalo (tumhara purana sahi method)
-    #         strings = []
-    #         temp = ""
-    #         for b in raw:
-    #             if 32 <= b <= 126: # printable ASCII
-    #                 temp += chr(b)
-    #             else:
-    #                 if len(temp) > 2:
-    #                     strings.append(temp.strip())
-    #                 temp = ""
-    #         # 2. Map karo - position se nahi, pattern se
-    #         # Roll = 8-10 char, alphanumeric, P.. ya number se start
-    #         # Date = / wala
-    #         # Name = sabse lamba capital wala
-            
-    #         parsed = {
-    #             "roll_no": strings[0] if len(strings) > 0 else None,
-    #             "validity": strings[1] if len(strings) > 1 else None,
-    #             "name": strings[2] if len(strings) > 2 else None,
-    #             "dob": strings[3] if len(strings) > 3 else None,
-    #             "user_id": strings[4] if len(strings) > 4 else None,
-    #             "mobile": strings[5] if len(strings) > 5 else None,
-    #             "blood_group": strings[6] if len(strings) > 6 else None,
-    #             "authority": strings[7] if len(strings) > 7 else None,
-    #             "gender": strings[8] if len(strings) > 8 else None,
-    #             "DateofJoining": strings[9] if len(strings) > 9 else None,
-    #             "department": strings[10] if len(strings) > 10 else None,
-    #             "all_strings": strings
-    #         }
-
-    #         # Baaki jo bhi hai wo all_strings me rahega
-    #         if len(strings) > 2: parsed["name"] = strings[2]
-    #         if len(strings) > 5: parsed["mobile"] = strings[5]
-    #         # 3. Photo nikalo FF D8 se FF D9 tak
-    #         photo_bytes = None
-    #         start = raw.find(b'\xff\xd8')
-    #         if start != -1:
-    #             end = raw.find(b'\xff\xd9', start)
-    #             if end != -1:
-    #                 photo_bytes = raw[start:end+2]
-    #             else:
-    #                 photo_bytes = raw[start:] # incomplete par bhi save
-            
-    #         return parsed, photo_bytes
-
-
-    # def read_scosta_file(self, conn):
-    #         """MF 3F00 -> SFI 4"""
-            
-    #         try:
-    #             # # 1. MF Select
-    #             conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
-    #             full_file = bytearray()
-    #             offset = 0
-
-    #             # # CHUNK = 0x80  # 128 byte ek baar me - safe hai
-    #             CHUNK = 0xF0  # 240 byte ek baar me - safe hai
-    #             TOTAL_SIZE = 5133 # tumhara size
-
-    #             # reader = self.get_reader()
-    #             # if not reader:
-    #             #     return False
-    #             # conn = reader.createConnection()
-    #             # conn.connect()
-    #             # # SELECT MF APDU: 00 A4 00 00 02 3F 00
-    #             # apdu = [0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00]
-    #             # data, sw1, sw2 = conn.transmit(apdu)
     
-    #             # 90 00 = MF exist karta ha
-                
-    #             while offset < TOTAL_SIZE:
-    #                 # P2 me offset ka low byte
-    #                 p2 = offset & 0xFF
 
-    #                 # Offset 256 se kam hai to SFI 4 se padho
-    #                 if offset < 256:
-    #                     p1 = 0x84  # 0x80 | 4
-    #                     cmd = [0x00, 0xB0, p1, p2, CHUNK]
-    #                 else:
-    #                     # 256 ke baad SFI wala method fail hota hai
-    #                     # Isliye bina SFI ke offset se padho
-    #                     # P1 = offset ka high byte, P2 = low byte
-    #                     p1 = (offset >> 8) & 0xFF
-    #                     cmd = [0x00, 0xB0, p1, p2, CHUNK]
-    #                 data, sw1, sw2 = conn.transmit(cmd)
-    #                 # 6C = sahi length sw2 me hai
-    #                 if sw1 == 0x6C:
-    #                     cmd[-1] = sw2 # Le ko sahi karo
-    #                     data, sw1, sw2 = conn.transmit(cmd)
-    #                 # 90 00 = OK, 62 82 = file khatam
-    #                 if sw1 == 0x90 or sw1 == 0x62:
-    #                     full_file.extend(data)
-    #                     offset += len(data)
-    #                     # print(f"Read {len(data)} bytes, total {offset}/{TOTAL_SIZE}")
-    #                     # Agar data CHUNK se kam aaya matlab file khatam
-    #                     if len(data) < CHUNK:
-    #                         break
-    #                 else:
-    #                     print(f"Read fail at offset {offset}: {sw1:02X} {sw2:02X}")
-    #                     break
-    #                 # hatana hai, isse loop ruk jayega
-    #             print(f"Final size: {len(full_file)} bytes")
-                
-    #             return full_file
-    #         except Exception as e:
-    #             print(f"Read error: {e}")
-    #             return None
+    

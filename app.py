@@ -102,7 +102,7 @@ def receive_card():
     return jsonify({"status": "ok", "card": service.last_card})
     
 
-@app.route('/api/userdata')  # <-- YE MISSING THA, ISKO ADD KARO
+@app.route('/api/userdata')  # Api me UserData
 def get_userdata():
     if service.last_card:
         userdata = service.last_card.get('userdata') or service.last_card.get('scosta_info') or service.last_card
@@ -113,6 +113,39 @@ def get_userdata():
             "card": service.last_card
         })
     return jsonify({"status": "waiting", "userdata": None, "card_active": False})
+
+
+@app.route('/api/users/<user_id>/files')
+def list_user_files(user_id):
+    db_conn = None
+    cursor = None
+    
+    try:
+        db_conn = get_db_connection()
+        cursor = db_conn.cursor()
+        cursor.execute("SELECT * FROM cards WHERE uid = %s", (user_id,))
+        rows = cursor.fetchall()
+        
+        if not rows:
+            return jsonify({"status": "error", "message": "No User in DB!", "files": []})
+        # 1. Reader se connect karo
+        reader = service.get_reader()
+        if not reader:
+            return jsonify({"status": "error", "message": "Reader not connected", "files": []})
+        conn = reader.createConnection()
+        conn.connect()
+        # 2. Files verify karo aur list receive karo
+        files = service.Verify_and_create_mf(conn, db_conn)
+        # 3. YAHAN RETURN KARNA ZAROORI THA (Isi wajah se 500 error aa raha tha)
+        return jsonify({"status": "success", "files": files})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)})
+    finally:
+        # Yahan fix kiya hai - connection hamesha band hoga
+        if cursor:
+            cursor.close()
+        if db_conn:
+            db_conn.close()
 
 
 @socketio.on('connect')
@@ -132,7 +165,6 @@ def handle_connect():
 def background_loop():
     last_uid = None
     last_status = None
-    db_conn = get_db_connection()
     while True:
         try:
             st = service.get_status()
@@ -141,8 +173,8 @@ def background_loop():
                 last_status = st
 
             with scan_lock:
-                card = service.scan_card(db_conn)
-
+                card = service.scan_card()
+            # User ka Data
             if card and card.get('userdata'):
                 if card['uid'] != last_uid:
                     socketio.emit('card_detected', card)
@@ -156,34 +188,12 @@ def background_loop():
             time.sleep(2)
         time.sleep(0.5)
 
-
-# @app.route('/api/write_from_db', methods=['POST'])
-# def write_from_db():
-#     data = request.get_json()
-#     roll_no = data.get('roll_no')
-
-#     conn = get_db_connection()
-#     cur = conn.cursor()
-#     cur.execute("SELECT * FROM cards WHERE roll_no = %s", (roll_no,))
-#     row = cur.fetchone()
-#     if not row:
-#         return jsonify({"status":"error", "message": f"roll_no {roll_no} not found in database"}), 404
-
-#     cols = [desc[0] for desc in cur.description]
-#     user_data = dict(zip(cols, row))        
-#     cur.close()
-#     conn.close()
-
-#     success = service.write_from_db(user_data)
-#     if success:
-#         return jsonify({"status":"success", "message": f"6 fiels me data write ho gaya for roll_no {roll_no}", "userdata": user_data})
-#     else:
-#         return jsonify({"status":"error", "message": f"write failed for roll_no {roll_no}"}), 500
-
-
-
-
     
 if __name__ == '__main__':
     threading.Thread(target=background_loop, daemon=True).start()
     socketio.run(app, host=os.environ.get('HOST', '0.0.0.0'), port=5000, allow_unsafe_werkzeug=True)
+    # allow_unsafe_werkzeug = Only For Testing / Development me use krna, Not for Production
+
+#   → threading.Thread(target=background_loop) start
+#   → background_loop() alag thread me chalne lagta hai
+#   → socketio.run() main thread me server chalata hai

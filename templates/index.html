@@ -7,7 +7,6 @@
     <title>Student ID Portal - Smart Card Dashboard</title>
     <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap"
         rel="stylesheet">
@@ -15,39 +14,61 @@
         * {
             margin: 0;
             padding: 0;
-            box-sizing: border-box;
+            box-sizing: border-box
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-            background-color: #f1f5f9;
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+            background: #f1f5f9;
             color: #0f172a;
             padding: 24px;
-            min-height: 100vh;
+            min-height: 100vh
         }
 
         .container {
             max-width: 1180px;
-            margin: 0 auto;
+            margin: 0 auto
         }
 
-        /* Top Reader Status Bar (From User Image 2) */
+        .top-nav {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 18px
+        }
+
+        .top-nav button {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #fff;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 14px
+        }
+
+        .top-nav button.active {
+            background: #0f172a;
+            color: #fff;
+            border-color: #0f172a
+        }
+
         .reader-bar {
-            background-color: #0a0f1d;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #0a0f1d;
+            border: 1px solid rgba(255, 255, 255, .08);
             border-radius: 12px;
             padding: 12px 20px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 24px;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, .15)
         }
 
         .reader-left {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 12px
         }
 
         .status-dot {
@@ -55,35 +76,24 @@
             height: 10px;
             border-radius: 50%;
             display: inline-block;
-            transition: all 0.3s ease;
+            background: #ef4444;
+            box-shadow: 0 0 10px #ef4444
         }
 
         .status-dot.connected {
             background: #22c55e;
-            box-shadow: 0 0 10px #22c55e;
-        }
-
-        .status-dot.disconnected {
-            background: #ef4444;
-            box-shadow: 0 0 10px #ef4444;
-        }
-
-        .reader-name {
-            color: #ffffff;
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: 0.2px;
+            box-shadow: 0 0 10px #22c55e
         }
 
         .reader-badge {
-            background-color: #10b981;
+            background: #10b981;
             color: #022c22;
             font-size: 11px;
             font-weight: 800;
             padding: 3px 10px;
             border-radius: 6px;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
+            letter-spacing: .5px;
+            text-transform: uppercase
         }
 
         .reader-right {
@@ -92,59 +102,45 @@
             gap: 8px;
             font-size: 13px;
             font-weight: 600;
-            color: #22c55e;
+            color: #22c55e
         }
 
-        .reader-right.card-inactive {
-            color: #ef4444;
-        }
-
-        /* Dashboard Layout Grid (From User Image 1) */
         .dashboard-grid {
             display: grid;
             grid-template-columns: 1.7fr 1fr;
             gap: 24px;
-            align-items: start;
+            align-items: start
         }
 
-        @media (max-width: 900px) {
+        @media(max-width:900px) {
             .dashboard-grid {
-                grid-template-columns: 1fr;
+                grid-template-columns: 1fr
             }
         }
 
-        /* Common Card Style */
         .card-box {
-            background: #ffffff;
+            background: #fff;
             border-radius: 20px;
             border: 1px solid #e2e8f0;
-            box-shadow: 0 4px 18px rgba(15, 23, 42, 0.04);
-            overflow: hidden;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        /* Hero Profile Card */
-        .hero-banner {
-            display: none;
+            box-shadow: 0 4px 18px rgba(15, 23, 42, .04);
+            overflow: hidden
         }
 
         .hero-body {
-            padding: 28px;
-            position: relative;
+            padding: 28px
         }
 
         .hero-header-row {
             display: flex;
             align-items: center;
-            margin-top: 0;
-            margin-bottom: 16px;
             gap: 18px;
+            margin-bottom: 16px
         }
 
         .avatar-initials {
             width: 88px;
             height: 88px;
-            background-color: #ffffff;
+            background: #fff;
             border: 3px solid #e2e8f0;
             border-radius: 20px;
             display: flex;
@@ -152,83 +148,22 @@
             justify-content: center;
             font-size: 26px;
             font-weight: 800;
-            color: #0f172a;
-            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
             flex-shrink: 0;
-            transition: all 0.3s ease;
-        }
-
-        .hero-title-area {
-            flex-grow: 1;
-            padding-bottom: 4px;
-        }
-
-        .name-badge-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
+            overflow: hidden
         }
 
         .student-name {
             font-size: 22px;
             font-weight: 800;
-            color: #0f172a;
             display: flex;
             align-items: center;
-            gap: 8px;
-        }
-
-        .verified-icon {
-            width: 18px;
-            height: 18px;
-            fill: #10b981;
-            display: inline-block;
+            gap: 8px
         }
 
         .student-degree {
             font-size: 14px;
-            font-weight: 500;
             color: #64748b;
-            margin-top: 2px;
-        }
-
-        /* Activation Status Badge */
-        .status-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 12px;
-            font-weight: 700;
-            padding: 5px 12px;
-            border-radius: 9999px;
-            transition: all 0.3s ease;
-        }
-
-        .status-pill.active {
-            background-color: #dcfce7;
-            color: #15803d;
-            border: 1px solid #bbf7d0;
-        }
-
-        .status-pill.deactivated {
-            background-color: #fee2e2;
-            color: #b91c1c;
-            border: 1px solid #fecaca;
-        }
-
-        .status-pill.waiting {
-            background-color: #f1f5f9;
-            color: #64748b;
-            border: 1px solid #cbd5e1;
-        }
-
-        .status-pill .indicator-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background-color: currentColor;
+            margin-top: 2px
         }
 
         .hero-bio {
@@ -237,238 +172,156 @@
             line-height: 1.6;
             margin-top: 14px;
             padding-top: 14px;
-            border-top: 1px solid #f1f5f9;
+            border-top: 1px solid #f1f5f9
         }
 
-        /* Personal Information Card */
         .info-card {
             padding: 26px 28px;
-            margin-top: 24px;
+            margin-top: 24px
         }
 
         .card-heading {
             font-size: 17px;
-            font-weight: 800;
-            color: #0f172a;
+            font-weight: 800
         }
 
         .card-subheading {
             font-size: 13px;
             color: #64748b;
             margin-top: 2px;
-            margin-bottom: 22px;
+            margin-bottom: 22px
         }
 
         .info-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 20px 24px;
+            gap: 20px 24px
         }
 
         .info-item {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 14px
         }
 
         .info-icon-box {
             width: 44px;
             height: 44px;
             border-radius: 12px;
-            background-color: #f1f5f9;
+            background: #f1f5f9;
             display: flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
-            color: #64748b;
-        }
-
-        .info-icon-box.phone {
-            background-color: #f8fafc;
-            color: #475569;
-            border: 1px solid #e2e8f0;
-        }
-
-        .info-icon-box.calendar {
-            background-color: #f8fafc;
-            color: #475569;
-            border: 1px solid #e2e8f0;
-        }
-
-        .info-icon-box.shield {
-            background-color: #f0fdf4;
-            color: #16a34a;
-            border: 1px solid #dcfce7;
-        }
-
-        .info-icon-box.gender {
-            background-color: #f8fafc;
-            color: #475569;
-            border: 1px solid #e2e8f0;
+            color: #64748b
         }
 
         .info-meta {
             display: flex;
-            flex-direction: column;
+            flex-direction: column
         }
 
         .info-label {
             font-size: 10px;
             font-weight: 700;
             color: #94a3b8;
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
+            letter-spacing: .6px;
+            text-transform: uppercase
         }
 
         .info-val {
             font-size: 14px;
             font-weight: 700;
-            color: #0f172a;
-            margin-top: 2px;
+            margin-top: 2px
         }
 
-        /* Right Column Cards */
         .right-column {
             display: flex;
             flex-direction: column;
-            gap: 20px;
+            gap: 20px
         }
 
-        .status-card {
-            padding: 22px 24px;
+        .status-card,
+        .academic-card,
+        .account-card {
+            padding: 22px 24px
         }
 
         .status-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            margin-bottom: 16px;
+            margin-bottom: 16px
         }
 
         .badge-text-status {
             font-size: 13px;
             font-weight: 700;
-        }
-
-        .badge-text-status.valid {
-            color: #10b981;
-        }
-
-        .badge-text-status.invalid {
-            color: #ef4444;
+            color: #10b981
         }
 
         .validity-highlight-box {
-            background-color: #ecfdf5;
+            background: #ecfdf5;
             border: 1px solid #bbf7d0;
             border-radius: 14px;
             padding: 14px 18px;
             display: flex;
             align-items: center;
             gap: 14px;
-            transition: all 0.3s ease;
-        }
-
-        .validity-highlight-box.deactivated {
-            background-color: #fef2f2;
-            border-color: #fecaca;
-        }
-
-        .validity-icon-circle {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background-color: #ffffff;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #16a34a;
-            box-shadow: 0 2px 6px rgba(22, 163, 74, 0.15);
-            flex-shrink: 0;
-        }
-
-        .validity-highlight-box.deactivated .validity-icon-circle {
-            color: #dc2626;
-            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.15);
-        }
-
-        .validity-details {
-            display: flex;
-            flex-direction: column;
+            margin-bottom: 10px
         }
 
         .validity-tagline {
             font-size: 10px;
             font-weight: 800;
             color: #16a34a;
-            letter-spacing: 0.6px;
-            text-transform: uppercase;
-        }
-
-        .validity-highlight-box.deactivated .validity-tagline {
-            color: #dc2626;
+            letter-spacing: .6px;
+            text-transform: uppercase
         }
 
         .validity-date {
             font-size: 15px;
             font-weight: 800;
             color: #064e3b;
-            margin-top: 1px;
-        }
-
-        .validity-highlight-box.deactivated .validity-date {
-            color: #7f1d1d;
+            margin-top: 1px
         }
 
         .status-footer-note {
             font-size: 12px;
             color: #64748b;
             margin-top: 12px;
-            line-height: 1.5;
-        }
-
-        /* Academic Details Card */
-        .academic-card {
-            padding: 22px 24px;
+            line-height: 1.5
         }
 
         .academic-dept-row {
             display: flex;
             align-items: center;
             gap: 14px;
-            margin-top: 16px;
+            margin-top: 16px
         }
 
         .phd-badge {
             width: 44px;
             height: 44px;
             border-radius: 12px;
-            background-color: #f8fafc;
+            background: #f8fafc;
             border: 1px solid #e2e8f0;
-            color: #0f172a;
             font-size: 12px;
             font-weight: 800;
             display: flex;
             align-items: center;
             justify-content: center;
-            flex-shrink: 0;
-        }
-
-        .academic-dept-meta {
-            display: flex;
-            flex-direction: column;
+            flex-shrink: 0
         }
 
         .dept-name {
             font-size: 14px;
-            font-weight: 700;
-            color: #0f172a;
+            font-weight: 700
         }
 
         .dept-caption {
             font-size: 12px;
-            color: #94a3b8;
-            margin-top: 1px;
+            color: #94a3b8
         }
 
         .authority-row {
@@ -477,461 +330,404 @@
             gap: 12px;
             margin-top: 18px;
             padding-top: 16px;
-            border-top: 1px solid #f1f5f9;
-        }
-
-        .authority-icon {
-            color: #94a3b8;
-            flex-shrink: 0;
-        }
-
-        /* Account Identifiers Card */
-        .account-card {
-            padding: 22px 24px;
+            border-top: 1px solid #f1f5f9
         }
 
         .ident-row {
-            margin-top: 16px;
+            margin-top: 16px
         }
 
         .ident-row:not(:last-child) {
             margin-bottom: 14px;
             padding-bottom: 14px;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid #f1f5f9
         }
 
         .ident-val {
             font-size: 14px;
             font-weight: 700;
-            color: #0f172a;
-            margin-top: 4px;
+            margin-top: 4px
         }
 
         .ident-val.mono {
             font-family: 'JetBrains Mono', monospace;
             font-size: 13px;
             font-weight: 600;
-            color: #334155;
+            color: #334155
         }
 
-        /* Waiting Screen Overlay (Shown before first tap) */
         .waiting-overlay {
-            background: #ffffff;
+            background: #fff;
             border-radius: 20px;
             border: 2px dashed #cbd5e1;
             padding: 70px 30px;
             text-align: center;
-            display: block;
-            margin-bottom: 24px;
+            margin-bottom: 24px
         }
 
         .pulse-icon {
             animation: pulse-ring 2s infinite ease-in-out;
-            display: inline-block;
+            display: inline-block
         }
 
         @keyframes pulse-ring {
 
             0%,
             100% {
-                transform: scale(1);
-                opacity: 1;
+                transform: scale(1)
             }
 
             50% {
-                transform: scale(1.08);
-                opacity: 0.8;
+                transform: scale(1.08)
             }
+        }
+
+        /* USER FILES - dark green UI from screenshot */
+        .files-wrap {
+            background: #0B1512;
+            color: #E7F0EC;
+            border-radius: 18px;
+            padding: 26px;
+            max-width: 900px
+        }
+
+        .files-wrap h1 {
+            font-size: 32px;
+            font-weight: 800;
+            color: #fff;
+            letter-spacing: -.5px
+        }
+
+        .files-wrap p.sub {
+            color: #9AB0A6;
+            margin-top: 6px;
+            font-size: 15px
+        }
+
+        .files-tabs {
+            display: flex;
+            gap: 12px;
+            margin: 20px 0
+        }
+
+        .files-tabs button {
+            flex: 1;
+            padding: 13px;
+            border-radius: 12px;
+            border: 1px solid #22362E;
+            background: #14231E;
+            color: #D6E4DC;
+            font-weight: 700;
+            cursor: pointer;
+            font-size: 15px
+        }
+
+        .files-tabs button.active {
+            background: #5BC9A0;
+            color: #05241A;
+            border-color: #5BC9A0
+        }
+
+        .files-card {
+            background: #14231E;
+            border: 1px solid #22362E;
+            border-radius: 16px;
+            padding: 22px;
+            margin-top: 6px
+        }
+
+        .files-card h3 {
+            color: #fff;
+            font-size: 19px;
+            margin-bottom: 14px
+        }
+
+        .files-row {
+            display: flex;
+            gap: 12px
+        }
+
+        .files-row input {
+            flex: 1;
+            background: #0B1512;
+            border: 1px solid #2A4036;
+            border-radius: 12px;
+            padding: 14px 16px;
+            color: #fff;
+            font-size: 15px;
+            outline: none
+        }
+
+        .files-row input::placeholder {
+            color: #6E847A
+        }
+
+        .btn-open {
+            background: #5BC9A0;
+            color: #05241A;
+            border: none;
+            border-radius: 12px;
+            padding: 0 24px;
+            font-weight: 800;
+            cursor: pointer;
+            font-size: 15px
+        }
+
+        .btn {
+            padding: 10px 14px;
+            border-radius: 10px;
+            border: none;
+            font-weight: 700;
+            cursor: pointer
+        }
+
+        .btn-green {
+            background: #5BC9A0;
+            color: #05241A
+        }
+
+        .btn-dark {
+            background: #0B1512;
+            color: #fff;
+            border: 1px solid #2A4036
+        }
+
+        .btn-red {
+            background: #ef4444;
+            color: #fff
+        }
+
+        .files-list {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px
+        }
+
+        .file-item {
+            background: #0B1512;
+            border: 1px solid #2A4036;
+            border-radius: 12px;
+            padding: 14px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px
+        }
+
+        .file-item b {
+            color: #fff
+        }
+
+        .file-item span {
+            color: #9AB0A6;
+            font-size: 13px
+        }
+
+        .create-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+            flex-wrap: wrap
+        }
+
+        .create-row select,
+        .create-row input {
+            background: #0B1512;
+            border: 1px solid #2A4036;
+            color: #fff;
+            border-radius: 10px;
+            padding: 11px 12px
+        }
+
+        .hint {
+            color: #9AB0A6;
+            font-size: 13px;
+            margin-top: 12px;
+            line-height: 1.6
         }
     </style>
 </head>
 
 <body>
     <div class="container">
+        <div class="top-nav">
+            <button id="tabDashboard" class="active" onclick="showPage('dashboard')">📇 Student Dashboard</button>
+            <button id="tabFiles" onclick="showPage('files')">📁 User Files</button>
+        </div>
 
-        <!-- Top Reader Status Bar -->
+        <!-- Reader Bar -->
         <div class="reader-bar">
-            <div class="reader-left">
-                <span id="readerDot" class="status-dot"></span>
-                <span id="readerBadge" class="reader-badge">ACR1281 Not Connected</span>
-            </div>
-            <div id="readerMode" class="reader-right">
-                <span style="font-size: 9px; line-height: 0;">●</span>
-                <span id="readerModeText">Dual Mode (PICC/ICC) Ready</span>
-            </div>
+            <div class="reader-left"><span id="readerDot" class="status-dot"></span><span id="readerBadge"
+                    class="reader-badge">ACR1281 Not Connected</span></div>
+            <div id="readerMode" class="reader-right"><span>●</span><span id="readerModeText">Dual Mode (PICC/ICC)
+                    Ready</span></div>
         </div>
 
-        <!-- Waiting Card Placeholder (Before any card is tapped) -->
-        <div id="waitingPlaceholder" class="waiting-overlay">
-            <div style="font-size: 54px;" class="pulse-icon">💳</div>
-            <h2 style="font-size: 22px; font-weight: 800; color: #0f172a; margin-top: 18px;">Waiting for Smart Card Tap
-            </h2>
-            <p style="color: #64748b; font-size: 14px; margin-top: 8px;">Please tap your SCOSTA student card on the
-                ACR1281 reader</p>
-        </div>
-
-        <!-- Main Student Dashboard Grid (Rendered dynamically from card response) -->
-        <div id="studentDashboard" class="dashboard-grid" style="display: none;">
-
-            <!-- Left Column: Hero & Personal Info -->
-            <div class="left-column">
-
-                <!-- Hero Profile Card -->
-                <div class="card-box hero-card">
-                    <div class="hero-body">
-                        <div class="hero-header-row">
-                            <div id="avatarInitials" class="avatar-initials">--</div>
-                            <div class="hero-title-area">
-                                <div class="name-badge-row">
-                                    <div class="student-name">
-                                        <span id="studentName">--</span>
-                                        <svg class="verified-icon" viewBox="0 0 24 24">
-                                            <path
-                                                d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
-                                        </svg>
-                                    </div>
+        <!-- ============ DASHBOARD PAGE ============ -->
+        <div id="pageDashboard">
+            <div id="waitingPlaceholder" class="waiting-overlay">
+                <div style="font-size:54px" class="pulse-icon">💳</div>
+                <h2 style="font-size:22px;font-weight:800;margin-top:18px">Waiting for Smart Card Tap</h2>
+                <p style="color:#64748b;font-size:14px;margin-top:8px">Please tap your SCOSTA student card on the
+                    ACR1281 reader</p>
+            </div>
+            <div id="studentDashboard" class="dashboard-grid" style="display:none">
+                <div class="left-column">
+                    <div class="card-box">
+                        <div class="hero-body">
+                            <div class="hero-header-row">
+                                <div id="avatarInitials" class="avatar-initials">--</div>
+                                <div style="flex-grow:1">
+                                    <div class="student-name"><span id="studentName">--</span> <span
+                                            style="color:#10b981">✔</span></div>
+                                    <div id="studentDegree" class="student-degree">--</div>
                                 </div>
-                                <div id="studentDegree" class="student-degree">--</div>
                             </div>
+                            <p id="heroBio" class="hero-bio"></p>
                         </div>
-
-                        <p id="heroBio" class="hero-bio"></p>
                     </div>
-                </div>
-
-                <!-- Personal Information Card -->
-                <div class="card-box info-card">
-                    <h3 class="card-heading">Personal information</h3>
-                    <p class="card-subheading">Verified identity and contact details.</p>
-
-                    <div class="info-grid">
-                        <!-- Mobile Number -->
-                        <div class="info-item">
-                            <div class="info-icon-box phone">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path
-                                        d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z">
-                                    </path>
-                                </svg>
+                    <div class="card-box info-card">
+                        <h3 class="card-heading">Personal information</h3>
+                        <p class="card-subheading">Verified identity and contact details.</p>
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <div class="info-icon-box">📱</div>
+                                <div class="info-meta"><span class="info-label">MOBILE NUMBER</span><span
+                                        id="mobileNumber" class="info-val">--</span></div>
                             </div>
-                            <div class="info-meta">
-                                <span class="info-label">MOBILE NUMBER</span>
-                                <span id="mobileNumber" class="info-val">--</span>
+                            <div class="info-item">
+                                <div class="info-icon-box">📅</div>
+                                <div class="info-meta"><span class="info-label">DATE OF BIRTH</span><span
+                                        id="dateOfBirth" class="info-val">--</span></div>
                             </div>
-                        </div>
-
-                        <!-- Date of Birth -->
-                        <div class="info-item">
-                            <div class="info-icon-box calendar">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                                </svg>
+                            <div class="info-item">
+                                <div class="info-icon-box">🛡️</div>
+                                <div class="info-meta"><span class="info-label">BLOOD GROUP</span><span id="bloodGroup"
+                                        class="info-val">--</span></div>
                             </div>
-                            <div class="info-meta">
-                                <span class="info-label">DATE OF BIRTH</span>
-                                <span id="dateOfBirth" class="info-val">--</span>
-                            </div>
-                        </div>
-
-                        <!-- Blood Group -->
-                        <div class="info-item">
-                            <div class="info-icon-box shield">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                </svg>
-                            </div>
-                            <div class="info-meta">
-                                <span class="info-label">BLOOD GROUP</span>
-                                <span id="bloodGroup" class="info-val">--</span>
-                            </div>
-                        </div>
-
-                        <!-- Gender -->
-                        <div class="info-item">
-                            <div class="info-icon-box gender">
-                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <circle cx="12" cy="12" r="4"></circle>
-                                    <path d="M12 2v2"></path>
-                                    <path d="M12 20v2"></path>
-                                    <path d="m4.93 4.93 1.41 1.41"></path>
-                                    <path d="m17.66 17.66 1.41 1.41"></path>
-                                    <path d="M2 12h2"></path>
-                                    <path d="M20 12h2"></path>
-                                    <path d="m6.34 17.66-1.41 1.41"></path>
-                                    <path d="m19.07 4.93-1.41 1.41"></path>
-                                </svg>
-                            </div>
-                            <div class="info-meta">
-                                <span class="info-label">GENDER</span>
-                                <span id="genderVal" class="info-val">--</span>
+                            <div class="info-item">
+                                <div class="info-icon-box">👤</div>
+                                <div class="info-meta"><span class="info-label">GENDER</span><span id="genderVal"
+                                        class="info-val">--</span></div>
                             </div>
                         </div>
                     </div>
                 </div>
-
-            </div>
-
-            <!-- Right Column: Status & Academic Identifiers -->
-            <div class="right-column">
-
-                <!-- Student ID Status -->
-                <div class="card-box status-card">
-                    <div class="status-header">
-                        <h3 class="card-heading">Student ID status</h3>
-                        <span id="badgeTextStatus" class="badge-text-status valid">Valid</span>
-                    </div>
-
-                    <div style="display: flex; flex-direction: column; gap: 10px;">
-                        <!-- Date of Joining Box -->
-                        <div id="dojBox" class="validity-highlight-box"
-                            style="background-color: #f8fafc; border-color: #e2e8f0;">
-                            <div class="validity-icon-circle"
-                                style="color: #475569; background: #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.06);">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                                </svg>
-                            </div>
-                            <div class="validity-details">
-                                <span class="validity-tagline" style="color: #64748b;">DATE OF JOINING</span>
-                                <span id="dojDate" class="validity-date" style="color: #0f172a;">--</span>
-                            </div>
+                <div class="right-column">
+                    <div class="card-box status-card">
+                        <div class="status-header">
+                            <h3 class="card-heading">Student ID status</h3><span id="badgeTextStatus"
+                                class="badge-text-status">Valid</span>
                         </div>
-
-                        <!-- Validity Box -->
+                        <div class="validity-highlight-box" style="background:#f8fafc;border-color:#e2e8f0">
+                            <div><span class="validity-tagline" style="color:#64748b">DATE OF JOINING</span><br><span
+                                    id="dojDate" class="validity-date" style="color:#0f172a">--</span></div>
+                        </div>
                         <div id="validityBox" class="validity-highlight-box">
-                            <div class="validity-icon-circle">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                                    <polyline points="9 11 12 14 15 11"></polyline>
-                                </svg>
+                            <div><span id="validityTagline" class="validity-tagline">VALID UNTIL</span><br><span
+                                    id="validityDate" class="validity-date">--</span></div>
+                        </div>
+                        <p id="statusFooterNote" class="status-footer-note">Your student record is active and verified.
+                        </p>
+                    </div>
+                    <div class="card-box academic-card">
+                        <h3 class="card-heading">Role details</h3>
+                        <div class="academic-dept-row">
+                            <div id="phdBadge" class="phd-badge">--</div>
+                            <div>
+                                <div id="academicDept" class="dept-name">--</div>
+                                <div class="dept-caption">Department</div>
                             </div>
-                            <div class="validity-details">
-                                <span id="validityTagline" class="validity-tagline">VALID UNTIL</span>
-                                <span id="validityDate" class="validity-date">--</span>
-                            </div>
+                        </div>
+                        <div class="authority-row">
+                            <div class="info-meta"><span class="info-label">AUTHORITY</span><span id="authorityName"
+                                    class="info-val" style="font-size:13px">--</span></div>
                         </div>
                     </div>
-
-                    <p id="statusFooterNote" class="status-footer-note">
-                        Your student record is active and verified.
-                    </p>
-                </div>
-
-                <!-- Academic Details -->
-                <div class="card-box academic-card">
-                    <h3 class="card-heading">Role details</h3>
-
-                    <div class="academic-dept-row">
-                        <div id="phdBadge" class="phd-badge">--</div>
-                        <div class="academic-dept-meta">
-                            <span id="academicDept" class="dept-name">--</span>
-                            <span class="dept-caption">Department</span>
+                    <div class="card-box account-card">
+                        <h3 class="card-heading">Account identifiers</h3>
+                        <div class="ident-row"><span class="info-label">ID NUMBER</span>
+                            <div id="rollNumber" class="ident-val">--</div>
                         </div>
-                    </div>
-
-                    <div class="authority-row">
-                        <svg class="authority-icon" width="18" height="18" viewBox="0 0 24 24" fill="none"
-                            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                        </svg>
-                        <div class="info-meta">
-                            <span class="info-label">AUTHORITY</span>
-                            <span id="authorityName" class="info-val" style="font-size: 13px;">--</span>
+                        <div class="ident-row"><span class="info-label">USER ID</span>
+                            <div id="userId" class="ident-val mono">--</div>
                         </div>
                     </div>
                 </div>
-
-                <!-- Account Identifiers -->
-                <div class="card-box account-card">
-                    <h3 class="card-heading">Account identifiers</h3>
-
-                    <div class="ident-row">
-                        <span class="info-label">ID NUMBER</span>
-                        <div id="rollNumber" class="ident-val">--</div>
-                    </div>
-
-                    <div class="ident-row">
-                        <span class="info-label">USER ID</span>
-                        <div id="userId" class="ident-val mono">--</div>
-                    </div>
-                </div>
-
             </div>
-
         </div>
 
+        <!-- ============ USER FILES PAGE - Sirf Files button, No Users button, No Create row ============ -->
+        <div id="pageFiles" style="display:none">
+            <div class="files-wrap">
+                <h1>User Files</h1>
+                <p class="sub">User ID daalo, files banao, aur delete karo.</p>
+                <div class="files-tabs" style="display:block">
+                    <button class="active" style="width:100%">Files</button>
+                </div>
+                <div class="files-card">
+                    <h3>User ID</h3>
+                    <div class="files-row">
+                        <input id="userIdInput" placeholder="jaise: user101" />
+                        <button class="btn-open" onclick="openUser()">Open</button>
+                    </div>
+                    <div id="currentUserLabel" class="hint" style="display:none">Opened: <b id="currentUserName"
+                            style="color:#fff"></b> <span id="currentUserUid"></span></div>
+                    <div id="filesList" class="files-list"></div>
+                    <p class="hint">Note: File banane ke liye card reader par hona chahiye. Pehle Dashboard par card tap
+                        karo, phir yahan User ID daal ke Open karo.<br><span id="filesMsg"></span></p>
+                </div>
+            </div>
+        </div>
     </div>
-
+    </div>
     <script>
         const socket = io();
-
-        // Helper: Convert Date '08/04/2000' -> '08 April 2000'
-        function formatReadableDate(dateStr) {
-            if (!dateStr) return 'N/A';
-            const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-            const parts = dateStr.split('/');
-            if (parts.length === 3) {
-                const day = parts[0];
-                const monthIdx = parseInt(parts[1], 10) - 1;
-                const year = parts[2];
-                if (monthIdx >= 0 && monthIdx < 12) {
-                    return `${day} ${months[monthIdx]} ${year}`;
-                }
-            }
-            return dateStr;
+        let currentUserId = '';
+        function showPage(p) {
+            document.getElementById('pageDashboard').style.display = p === 'dashboard' ? 'block' : 'none';
+            document.getElementById('pageFiles').style.display = p === 'files' ? 'block' : 'none';
+            document.getElementById('tabDashboard').className = p === 'dashboard' ? 'active' : '';
+            document.getElementById('tabFiles').className = p === 'files' ? 'active' : '';
         }
-
-        // Helper: Format Phone "+91 63860 86294"
-        function formatPhone(phone) {
-            if (!phone) return 'N/A';
-            phone = phone.trim();
-            if (phone.length === 10) {
-                return `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`;
-            }
-            if (phone.startsWith('91') && phone.length === 12) {
-                return `+91 ${phone.slice(2, 7)} ${phone.slice(7)}`;
-            }
-            return phone;
-        }
-
-        // Helper: Compute Initials (e.g., "Khushi Gupta" -> "KG")
-        function getInitials(name) {
-            if (!name) return 'ID';
-            const parts = name.trim().split(/\s+/);
-            if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-        }
-
-        // Helper: Degree abbreviation
-        function getDegreeBadge(dept) {
-            if (!dept) return 'ID';
-            const upper = dept.toUpperCase();
-            if (upper.includes('PHILOSOPHY') || upper.includes('PHD')) return 'PhD';
-            if (upper.includes('TECHNOLOGY') || upper.includes('B.TECH')) return 'B.Tech';
-            if (upper.includes('SCIENCE') || upper.includes('M.SC')) return 'M.Sc';
-            if (upper.includes('MASTER')) return 'M.Tech';
-            return dept.slice(0, 3).toUpperCase();
-        }
-
-        // Populate Dashboard UI with Data
-        function updateDashboard(user, isActivated = true) {
+        function formatReadableDate(s) { if (!s) return 'N/A'; const m = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']; const p = String(s).split('/'); if (p.length === 3) { const mi = parseInt(p[1], 10) - 1; if (mi >= 0 && mi < 12) return `${p[0]} ${m[mi]} ${p[2]}`; } return s; }
+        function formatPhone(ph) { if (!ph) return 'N/A'; ph = String(ph).trim(); if (ph.length === 10) return `+91 ${ph.slice(0, 5)} ${ph.slice(5)}`; if (ph.startsWith('91') && ph.length === 12) return `+91 ${ph.slice(2, 7)} ${ph.slice(7)}`; return ph; }
+        function getInitials(n) { if (!n) return 'ID'; const p = n.trim().split(/\s+/); if (p.length === 1) return p[0].slice(0, 2).toUpperCase(); return (p[0][0] + p[p.length - 1][0]).toUpperCase(); }
+        function getDegreeBadge(d) { if (!d) return 'ID'; const u = d.toUpperCase(); if (u.includes('PHILOSOPHY') || u.includes('PHD')) return 'PhD'; if (u.includes('TECHNOLOGY') || u.includes('B.TECH')) return 'B.Tech'; if (u.includes('SCIENCE') || u.includes('M.SC')) return 'M.Sc'; if (u.includes('MASTER')) return 'M.Tech'; return d.slice(0, 3).toUpperCase(); }
+        function updateDashboard(user) {
             if (!user) return;
-
             document.getElementById('waitingPlaceholder').style.display = 'none';
             document.getElementById('studentDashboard').style.display = 'grid';
-
-            // Format Name in Title Case
             const rawName = user.name || 'Student Name';
-            const formattedName = rawName.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
-            document.getElementById('studentName').innerText = formattedName;
-            document.getElementById('avatarInitials').innerText = getInitials(rawName);
-            const avatarDiv = document.getElementById('avatarInitials');
-            if (user.photo_base64) {
-                avatarDiv.innerHTML = `<img src="data:image/jpeg;base64,${user.photo_base64}" style="width:100%; height:100%; object-fit:cover; border-radius:16px;">`;
-            } else {
-                avatarDiv.innerText = getInitials(rawName);
-            }
-            // Degree / Department
+            const formatted = rawName.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+            document.getElementById('studentName').innerText = formatted;
+            const av = document.getElementById('avatarInitials');
+            if (user.photo_base64) { av.innerHTML = `<img src="data:image/jpeg;base64,${user.photo_base64}" style="width:100%;height:100%;object-fit:cover;border-radius:16px;">`; } else { av.innerText = getInitials(rawName); }
             const dept = user.department || 'Academic Department';
             document.getElementById('studentDegree').innerText = dept;
             document.getElementById('academicDept').innerText = dept;
             document.getElementById('phdBadge').innerText = getDegreeBadge(dept);
-
-            // Bio
             const roll = user.roll_no || 'Registered Student';
             const auth = user.authority || 'Office of Student Affairs';
-            document.getElementById('heroBio').innerText =
-                `${dept} registered under roll number ${roll}. This profile contains verified student information maintained by the ${auth}.`;
-
-            // Personal Info
+            document.getElementById('heroBio').innerText = `${dept} registered under roll number ${roll}. This profile contains verified student information maintained by the ${auth}.`;
             document.getElementById('mobileNumber').innerText = formatPhone(user.mobile);
             document.getElementById('dateOfBirth').innerText = formatReadableDate(user.dob);
             document.getElementById('bloodGroup').innerText = user.blood_group || 'N/A';
             document.getElementById('genderVal').innerText = user.gender || 'N/A';
-
-            // Status Card
             const doj = user.doj || user.date_of_joining || user.DateofJoining;
-            const dojElem = document.getElementById('dojDate');
-            if (dojElem) {
-                dojElem.innerText = doj ? formatReadableDate(doj) : '--';
-            }
+            document.getElementById('dojDate').innerText = doj ? formatReadableDate(doj) : '--';
             document.getElementById('validityDate').innerText = formatReadableDate(user.validity);
             document.getElementById('authorityName').innerText = auth;
-
-            // Account Identifiers
             document.getElementById('rollNumber').innerText = roll;
             document.getElementById('userId').innerText = user.user_id || roll.toLowerCase();
-
-            // Card Activated vs Deactivated UI State
-            setCardActiveState(isActivated);
+            const inp = document.getElementById('userIdInput'); const uid = user.user_id || roll.toLowerCase(); if (inp && !inp.value) inp.value = uid;
         }
-
-        // Manage Card Activation / Indicators
-        function setCardActiveState(isActivated) {
-            const badgeTextStatus = document.getElementById('badgeTextStatus');
-            const validityBox = document.getElementById('validityBox');
-            const validityTagline = document.getElementById('validityTagline');
-            const statusFooterNote = document.getElementById('statusFooterNote');
-            const readerMode = document.getElementById('readerMode');
-            const readerModeText = document.getElementById('readerModeText');
-
-            if (badgeTextStatus) {
-                badgeTextStatus.className = 'badge-text-status valid';
-                badgeTextStatus.innerText = 'Valid';
-            }
-            if (validityBox) validityBox.className = 'validity-highlight-box';
-            if (validityTagline) validityTagline.innerText = 'VALID UNTIL';
-            if (statusFooterNote) statusFooterNote.innerText = 'Your student record is active and verified.';
-            if (readerMode) readerMode.className = 'reader-right';
-            if (readerModeText) readerModeText.innerText = 'Dual Mode (PICC/ICC) Ready';
-        }
-
-        // Socket Event: Card Detected & Activated
         socket.on('card_detected', data => {
-            const user = data.userdata || (data.scosta_info ? {
-                name: data.scosta_info.student_name || data.scosta_info.name,
-                roll_no: data.scosta_info.roll_no,
-                department: data.scosta_info.department,
-                validity: data.scosta_info.validity,
-                dob: data.scosta_info.dob,
-                doj: data.scosta_info.doj || data.scosta_info.date_of_joining || data.scosta_info.DateofJoining,
-                date_of_joining: data.scosta_info.doj || data.scosta_info.date_of_joining || data.scosta_info.DateofJoining,
-                mobile: data.scosta_info.mobile,
-                blood_group: data.scosta_info.blood_group,
-                gender: data.scosta_info.gender,
-                user_id: data.scosta_info.user_id,
-                authority: data.scosta_info.authority,
-                photo_base64: data.scosta_info.photo_base64 || data.photo_base64
-            } : null);
-
-            if (user) {
-                updateDashboard(user, true);
-            }
+            const user = data.userdata || (data.scosta_info ? { name: data.scosta_info.student_name || data.scosta_info.name, roll_no: data.scosta_info.roll_no, department: data.scosta_info.department, validity: data.scosta_info.validity, dob: data.scosta_info.dob, doj: data.scosta_info.doj || data.scosta_info.date_of_joining, mobile: data.scosta_info.mobile, blood_group: data.scosta_info.blood_group, gender: data.scosta_info.gender, user_id: data.scosta_info.user_id, authority: data.scosta_info.authority, photo_base64: data.scosta_info.photo_base64 || data.photo_base64 } : null);
+            if (user) updateDashboard(user);
         });
 
-        // Socket Event: Card Lifted & Deactivated
-        socket.on('card_deactivated', data => {
-            const user = data.last_userdata ? data.last_userdata.userdata : null;
-            if (user) {
-                updateDashboard(user, false);
-            } else {
-                setCardActiveState(false);
-            }
-        });
-
-        // Socket Event: Waiting for card (Initial state)
         socket.on('waiting_for_card', () => {
             if (document.getElementById('studentDashboard').style.display !== 'none') {
                 document.getElementById('waitingPlaceholder').style.display = 'block';
@@ -939,38 +735,40 @@
             }
         });
 
-        // Socket Event: Reader Status
-        socket.on('reader_status', status => {
-            const dot = document.getElementById('readerDot');
-            const badge = document.getElementById('readerBadge');
-
-            if (status.connected) {
-                dot.className = 'status-dot connected';
-                badge.innerText = 'ACR1281 DETECTED';
-                badge.style.display = 'inline-block';
-            } else {
-                dot.className = 'status-dot disconnected';
-                badge.innerText = 'DISCONNECTED';
-                badge.style.display = 'inline-block';
-            }
+        socket.on('reader_status', st => {
+            const dot = document.getElementById('readerDot'); const badge = document.getElementById('readerBadge');
+            if (st.connected) { dot.className = 'status-dot connected'; badge.innerText = 'ACR1281 DETECTED'; } else { dot.className = 'status-dot'; badge.innerText = 'DISCONNECTED'; }
         });
 
-        // Initial fetch if page reloads with card already present
-        fetch('/api/userdata')
-            .then(res => res.json())
-            .then(data => {
-                if (data.status === 'success' && data.userdata) {
-                    updateDashboard(data.userdata, !!data.card_active);
-                } else {
-                    // Check if initial placeholder should show
-                    document.getElementById('waitingPlaceholder').style.display = 'block';
-                    document.getElementById('studentDashboard').style.display = 'none';
-                }
-            })
-            .catch(() => {
-                document.getElementById('waitingPlaceholder').style.display = 'block';
-                document.getElementById('studentDashboard').style.display = 'none';
-            });
+        fetch('/api/userdata').then(r => r.json()).then(d => { if (d.status === 'success' && d.userdata) updateDashboard(d.userdata); }).catch(() => { });
+        async function openUser() {
+            const uid = document.getElementById('userIdInput').value.trim();
+            if (!uid) { alert('User ID daalo - jaise: user101'); return; }
+            currentUserId = uid;
+            document.getElementById('currentUserLabel').style.display = 'block';
+            document.getElementById('currentUserName').innerText = uid;
+            document.getElementById('filesMsg').innerText = '';
+            await refreshFiles();
+        }
+
+        async function refreshFiles() {
+            if (!currentUserId) return;
+            const box = document.getElementById('filesList');
+            box.innerHTML = '<div style="color:#9AB0A6">Loading...</div>';
+            try {
+                const res = await fetch(`/api/users/${encodeURIComponent(currentUserId)}/files`);
+                const data = await res.json();
+                const files = data.files || data.data || [];
+                if (!files.length) { box.innerHTML = '<div class="file-item"><span>No files yet.</span></div>'; }
+                else { box.innerHTML = files.map(f => { const fid = f.file_id || f.id || f.name || f; const sz = f.size || f.length || ''; return `<div class="file-item"><div><b>${fid}</b><br><span>${f.label || ''} ${sz ? ('• ' + sz + ' bytes') : ''}</span></div><button class="btn btn-red" onclick="deleteFile('${fid}')">Delete</button></div>`; }).join(''); }
+            } catch (e) { box.innerHTML = '<div class="file-item"><span>Backend me /api/users/.../files API nahi mila.</span></div>'; }
+        }
+
+        async function deleteFile(fid) {
+            if (!confirm(fid + ' delete karna hai?')) return;
+            try { await fetch(`/api/users/${encodeURIComponent(currentUserId)}/files/${encodeURIComponent(fid)}`, { method: 'DELETE' }); await refreshFiles(); }
+            catch (e) { alert('Delete API backend me nahi hai'); }
+        }
     </script>
 </body>
 
