@@ -1,8 +1,10 @@
 # acr_reader.py - Part 1
+from bisect import bisect_right
 import io
 from PIL import Image
 from smartcard.System import readers
 from smartcard.util import toHexString
+from Crypto.Cipher import DES3
 
 class ACR1281Service:
     def __init__(self):
@@ -85,6 +87,7 @@ class ACR1281Service:
             # SELECT MF: 00 A4 00 00 02 3F 00
             apdu = [0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00]
             data, sw1, sw2 = conn.transmit(apdu)
+            
             return sw1 == 0x90 and sw2 == 0x00
         except Exception as e:
             print(f"[MF Check Error]: {e}")
@@ -94,18 +97,17 @@ class ACR1281Service:
     def create_mf(self, conn):
         """Agar MF nahi hai to new MF create karta hai"""
         try:
-            # fcp_df = "621482013883023F018A01018C087FFF000000000000"
-            # fcp_bytes = bytes.fromhex(fcp_df)
-
-            fcp_hex = "621482013883023F008A01018C087FFF000000000000"
+            # MF par bhi FF (Never) laga hua tha, isliye MF apne kisi bhi bachhe (Child File) ko delete nahi hone de raha.
+            # fcp_hex = "621482013883023F008A01018C087FFF000000000000" # For Delete Also
+            fcp_hex = "621882013883023F008A01018C087F000000000000008D023F03"
+           
             fcp_bytes = bytes.fromhex(fcp_hex)
             
             apdu = [0x00, 0xE0, 0x00, 0x00, len(fcp_bytes)] + list(fcp_bytes)
             # data, sw1, sw2 = conn.transmit([0x00, 0xA4, 0x00, 0x0C, 0x02, 0x3F, 0x00])
             data, sw1, sw2 = conn.transmit(apdu)
-            print(f"{sw1:02X} {sw2:02X}")
+            print(f"[MF Create]: {sw1:02X} {sw2:02X} - {fcp_hex}")
 
-            
             if (sw1 == 0x90 and sw2 == 0x00) or (sw1 == 0x6A and sw2 == 0x89):
                 print("[MF Create] Success / Already Created: 90 00")
                 return True
@@ -137,7 +139,8 @@ class ACR1281Service:
             fcp_bytes = bytes.fromhex(fcp_hex)
             apdu = [0x00, 0xE0, 0x00, 0x00, len(fcp_bytes)] + list(fcp_bytes)
             data, sw1, sw2 = conn.transmit(apdu)
-            print(f"{sw1:02X} {sw2:02X}")
+            
+            print(f"[{file_id_hex} Created]:  Status:- {sw1:02X} {sw2:02X} FCP:- {fcp_hex}")
             
             if (sw1 == 0x90 and sw2 == 0x00) or (sw1 == 0x6A and sw2 == 0x89):
                 return True
@@ -208,15 +211,17 @@ class ACR1281Service:
         """Saari 6 files ka status check karta hai"""
         # File ID mappings
         file_defs = [
-            {"name": "01", "fid": "0001", "desc": "Pin"},
-            {"name": "02", "fid": "0002", "desc": "Keys"},
-            {"name": "03", "fid": "0003", "desc": "File Permission"},
-            {"name": "04", "fid": "0004", "desc": "Profile Data"},
-            {"name": "05", "fid": "0005", "desc": "Other Data"},
-            {"name": "06", "fid": "0006", "desc": "Fingerprint"},
-            {"name": "07", "fid": "0007", "desc": "User Data"},
-            {"name": "08", "fid": "0008", "desc": "Biometric"},
-            {"name": "09", "fid": "0009", "desc": "Complete Data"}
+            # {"name": "01", "fid": "3F01", "desc": "Pin"},
+            {"name": "02", "fid": "3F02", "desc": "Keys"},
+            {"name": "03", "fid": "3F03", "desc": "File Permission"}
+            # {"name": "04", "fid": "3F04", "desc": "Profile Data"},
+            # {"name": "05", "fid": "3F05", "desc": "Other Data"},
+            # {"name": "06", "fid": "3F06", "desc": "Fingerprint"},
+            # {"name": "07", "fid": "3F07", "desc": "User Data"},
+            # {"name": "08", "fid": "3F08", "desc": "Biometric"},
+            # {"name": "09", "fid": "3F09", "desc": "Complete Data"},
+            # {"name": "10", "fid": "3F0A", "desc": "Custom Test File"}, # Delete Me File
+            # {"name": "11", "fid": "3F0B", "desc": "New Keys File"} 
         ]
         status = {}
         for f in file_defs:
@@ -252,14 +257,14 @@ class ACR1281Service:
             return bytes([tag, 0x82, (length >> 8) & 0xFF, length & 0xFF]) + value
 
 
-    def build_profile_bytes(self, conn, fid, fcp, db_conn):
+    def build_profile_bytes(self, conn, fid, fcp, db_conn, user_id):
         """DB fields ko combine karke 5133 bytes ka buffer banata hai"""
         import base64
         buf = bytearray()
 
-        roll_no = "ROLL2021002"
+       
         cur = db_conn.cursor()
-        cur.execute("SELECT * FROM cards WHERE roll_no = %s", (roll_no,))
+        cur.execute("SELECT * FROM cards WHERE uid = %s", (user_id,))
         row = cur.fetchone()
         
         tlv_data = b""
@@ -286,11 +291,11 @@ class ACR1281Service:
         return hex_tlv_data
     
 
-    def build_biometric_bytes(self, conn, fid, fcp, db_conn):
+    def build_biometric_bytes(self, conn, fid, fcp, db_conn, user_id):
         """DB ka data smart card ki EF files me write karta hai"""
         import base64
         cur = db_conn.cursor()
-        cur.execute("SELECT * FROM fingerprints WHERE uid = %s", ("04B4C3D2E6F8A9",))
+        cur.execute("SELECT * FROM fingerprints WHERE uid = %s", (user_id,))
         row = cur.fetchone()
         
         tlv_data = b""
@@ -304,107 +309,199 @@ class ACR1281Service:
         hex_tlv_data = list(tlv_data)
         return hex_tlv_data
 
+    def build_AuthCard_keys_bytes(self, conn, fid, fcp, db_conn, user_id):
+        """
+        SCOSTA EF 3F02 mein Derived Key upload karta hai (UPDATE BINARY se)
+        """
+        
+        try:
+            print("\n[Keys]: Uploading Derived Key to File 3F02...")
+            
+            # Step 1: Parent MF select karo
+            conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
 
-    def write_from_db(self, conn, fid, fcp, db_conn):
+            # Step 2: Target File 3F02 select karo
+            data, sw1, sw2 = conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x02])
+            
+            if sw1 != 0x90 or sw2 != 0x00:
+                print(f"[Error]: File 3F02 select failed ({sw1:02X} {sw2:02X})")
+                return False
+
+            # Step 3: SCOSTA Standard 21-byte Packet banao
+            # 81 (Key 1) + 02 (Int Auth) + FFFF (Counter) + 00 (3DES) + 16 Bytes Key
+            master_key_hex = "112233445566778899AABBCCDDEEFF00"
+            key_packet = bytes.fromhex("8120FFFF00") + bytes.fromhex(master_key_hex)
+
+            # Step 4: UPDATE BINARY se offset 0 par write karo: 00 DC 00 00 <Len> <Data>
+            apdu_write = [0x00, 0xDC, 0x01, 0x04, len(key_packet)] + list(key_packet)
+            data, sw1, sw2 = conn.transmit(apdu_write)
+
+            
+            # Agar file khali hai aur Record 1 nahi mila (6A 83), to APPEND RECORD (00 E2 00 00) chalao
+            if sw1 == 0x6A and sw2 == 0x83:
+                apdu_write = [0x00, 0xE2, 0x00, 0x00, len(key_packet)] + list(key_packet)
+                data, sw1, sw2 = conn.transmit(apdu_write)
+
+            print(f"[Keys Upload Status]: {sw1:02X} {sw2:02X}")
+
+            
+            if sw1 == 0x90 and sw2 == 0x00:
+                print("🎉 SUCCESS: Derived Key successfully File 3F02 mein upload ho gayi!")
+                return True
+            else:
+                print(f"❌ FAILED: Key upload reject ho gayi ({sw1:02X} {sw2:02X})")
+                return False
+
+        except Exception as e:
+            print(f"[Exception]: {e}")
+            return False
+
+
+    def derive_user_key(self, master_key_hex, uid_hex):
+        master_key = bytes.fromhex(master_key_hex)
+        uid_clean = uid_hex.replace(":", "").replace(" ", "")
+        
+        # UID ko 8 bytes ka block banao (left half) + uska bitwise inverse (right half)
+        uid_8 = bytes.fromhex(uid_clean).ljust(8, b'\x00')[:8]
+        uid_inv = bytes(b ^ 0xFF for b in uid_8)
+        
+        cipher = DES3.new(master_key, DES3.MODE_ECB)
+        derived_key = cipher.encrypt(uid_8) + cipher.encrypt(uid_inv)
+        return derived_key.hex().upper()   # 32 hex chars (16 bytes)
+
+
+    def build_UserCard_keys_bytes(self, conn, fid, fcp, db_conn, user_id):
+        """
+        SCOSTA EF 3F02 mein Derived Key upload karta hai (UPDATE BINARY se)
+        """
+        
+        try:
+            print("\n[Keys]: Uploading Derived Key to File 3F02...")
+            
+            # Step 1: Parent MF select karo
+            conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
+
+            # Step 2: Target File 3F02 select karo
+            data, sw1, sw2 = conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x02])
+            
+            if sw1 != 0x90 or sw2 != 0x00:
+                print(f"[Error]: File 3F02 select failed ({sw1:02X} {sw2:02X})")
+                return False
+
+            print(f"[User Id]: {user_id}")
+            # uid_hex = ''.join(f'{b:02X}' for b in user_id)   # User ID e.g. "04B4C3D2E6F8A9"
+
+            # Step 3: SCOSTA Standard 21-byte Packet banao
+            # 81 (Key 1) + 02 (Int Auth) + FFFF (Counter) + 00 (3DES) + 16 Bytes Key
+            master_key_hex = "112233445566778899AABBCCDDEEFF00"
+            derived_key_hex = self.derive_user_key(master_key_hex, user_id)
+            print(f"[Derived Key]: {derived_key_hex}")
+
+            key_packet = bytes.fromhex("8102FFFF00") + bytes.fromhex(derived_key_hex)
+
+            # Step 4: UPDATE RECORD se offset 0 par write karo: 00 DC 00 00 <Len> <Data>
+            apdu_write = [0x00, 0xDC, 0x01, 0x04, len(key_packet)] + list(key_packet)
+            data, sw1, sw2 = conn.transmit(apdu_write)
+
+            print(f"[Keys UPDATE RECORD]: {sw1:02X} {sw2:02X}- {apdu_write}")
+            # Agar file khali hai aur Record 1 nahi mila (6A 83), to APPEND RECORD (00 E2 00 00) chalao
+            if sw1 == 0x6A and sw2 == 0x83:
+                apdu_write = [0x00, 0xE2, 0x00, 0x00, len(key_packet)] + list(key_packet)
+                data, sw1, sw2 = conn.transmit(apdu_write)
+                print(f"[Keys APPEND RECORD]: {sw1:02X} {sw2:02X}- {apdu_write}")
+            
+            if sw1 == 0x90 and sw2 == 0x00:
+                conn.transmit([0x00, 0x44, 0x00, 0x0C, 0x02, 0x3F, 0x02])
+                print("🎉 SUCCESS: Derived Key successfully File 3F02 mein upload ho gayi!")
+                return True
+            else:
+                print(f"❌ FAILED: Key upload reject ho gayi ({sw1:02X} {sw2:02X})")
+                return False
+
+        except Exception as e:
+            print(f"[Exception]: {e}")
+            return False
+
+    def build_FilePermission_bytes(self, conn, fid, fcp, db_conn, user_id):
+        """
+        SCOSTA EF 3F03 (Security Environment File) mein Tag 7B template upload karta hai
+        """
+        try:
+            print("\n[SE File]: Uploading Security Environment (7B) to File 3F03...")
+
+            # Step 1: Parent MF select karo
+            conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
+
+            # Step 2: Target File 3F03 select karo
+            data, sw1, sw2 = conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x03])
+            if sw1 != 0x90 or sw2 != 0x00:
+                print(f"[Error]: File 3F03 select failed ({sw1:02X} {sw2:02X})")
+                return False
+
+            # Step 3: SE #1 Template (7B 0E -> SEID 01 + AT A4: 3DES, Key 01, Int+Ext Auth)
+            se_data = bytes.fromhex("7B0E800101A4098001008301019501C0")
+
+            # Step 4:  APPEND RECORD  (00 E2 00 00) se write karo
+            apdu_write = [0x00, 0xE2, 0x00, 0x00, len(se_data)] + list(se_data)
+            data, sw1, sw2 = conn.transmit(apdu_write)
+            print(f"[3F03 Write Status]: {sw1:02X} {sw2:02X} FCP:-{se_data}")
+            
+            if sw1 != 0x90 or sw2 != 0x00:
+                print(f"❌ FAILED: 3F03 data write failed ({sw1:02X} {sw2:02X})")
+                return False
+
+            # Step 5: 3F03 ko Activate karo (Creation 01 -> Operational 05)
+            data, sw1, sw2 = conn.transmit([0x00, 0x44, 0x00, 0x0C, 0x02, 0x3F, 0x03])
+            print(f"[3F03 Activate Status]: {sw1:02X} {sw2:02X}")
+            breakpoint()
+            if sw1 == 0x90 and sw2 == 0x00:
+                print("🎉 SUCCESS: 3F03 Security Environment uploaded & activated!")
+                return True
+            else:
+                print(f"⚠️ 3F03 Write OK, Activate failed ({sw1:02X} {sw2:02X})")
+                return False
+
+        except Exception as e:
+            print(f"[3F03 Exception]: {e}")
+            return False
+
+
+    def write_from_db(self, conn, fid, fcp, db_conn, user_id):
         """DB ka data smart card ki EF files me write karta hai"""
         try:
-            # 1. Complete Data Pack karo (5133 bytes)
-            if fid == '0009':
-                profile_bytes = self.build_profile_bytes(conn, fid, fcp, db_conn)
+            
+            if fid in ['0009','0008']:
+                if fid == '0009':
+                    # 1. Complete Data Pack karo (5133 bytes)
+                    profile_bytes = self.build_profile_bytes(conn, fid, fcp, db_conn, user_id)
 
-            # 2. Biometric Data Pack karo (5133 bytes)
-            elif fid == '0008':
-                profile_bytes = self.build_biometric_bytes(conn, fid, fcp, db_conn)
+                # 2. Biometric Data Pack karo (5133 bytes)
+                elif fid == '0008':
+                    profile_bytes = self.build_biometric_bytes(conn, fid, fcp, db_conn, user_id)
+                
+                # 2. File 0004 me write karo
+                ok = self.write_file_data(conn, fid, profile_bytes)
+            
+            # 2. Keys File  Data Pack karo (5133 bytes)
+            elif fid == '3F02':
+                breakpoint()
+                ok = self.build_UserCard_keys_bytes(conn, fid, fcp, db_conn, user_id)
+                breakpoint()
 
-            # 2. File 0004 me write karo
-            ok = self.write_file_data(conn, fid, profile_bytes)
+            elif fid == '3F03':
+                breakpoint()
+                ok = self.build_FilePermission_bytes(conn, fid, fcp, db_conn, user_id)
+
             return ok
         except Exception as e:
             print(f"Error in write_from_db: {e}")
             return False    
-
-    # =========================================================================
-    # 5. Verify and Create MF 
-    # =========================================================================
-    # def Verify_and_create_mf(self, conn, db_conn):
-    #     """
-    #     Flow as per design:
-    #     1. Check MF
-    #     2. If NOT MF -> Create MF -> Create all 6 files -> Write user data
-    #     3. If MF -> Check all 6 files (missing files create karo)
-    #     """
-    #     FCP_DEFS = {
-    #         # ===== EF 01: PIN File (File ID: 0001 ) =====
-    #         "01": ("0001", "6214820101830200018A01018C087FFF000000000000"),
-    #         # ===== EF 02: Keys File (File ID: 0002 ) =====
-    #         "02": ("0002", "6214820101830200028A01018C087FFF000000000000"),
-    #         # ===== EF 03: File Permission (File ID: 0003 ) =====
-    #         "03": ("0003", "6214820101830200038A01018C087FFF000000000000"),
-    #         # ===== EF 04: Profile Data (File ID: 0004 ) =====
-    #         "04": ("0004", "6214820101830200048A01018C087FFF000000000000"),
-    #         # ===== EF 05: Other Data (File ID: 0005 ) =====
-    #         "05": ("0005", "6214820101830200058A01018C087FFF000000000000"),
-    #         # ===== EF 06: Fingerprint (File ID: 0006 ) =====
-    #         "06": ("0006", "6214820101830200068A01018C087FFF000000000000"),
-    #         # ===== EF 07: User Data (File ID: 0007 ) =====
-    #         "07": ("0007", "6212820101830200078002140D8A01018C020100"),
-    #         # ===== EF 08: Biometric (File ID: 0008 ) =====
-    #         "08": ("0008", "6212820101830200088002140D8A01018C020100"),
-    #         # ===== EF 09: Complete Data (File ID: 0009 ) =====
-    #         "09": ("0009", "6212820101830200098002140D8A01018C020100")
-    #     }
-    #     # Step 1: MF check karo
-    #     mf_present = self.check_mf_exists(conn)
-    #     formatted_files = []
-
-    #     if not mf_present:
-    #         print("\n[Card Flow]: MF NOT found! Creating New Card Architecture...")
-
-    #         # Step 2: MF Create karo
-    #         if not self.create_mf(conn):
-    #             print("[Error]: MF creation failed!")
-    #             return False
-
-    #         # Step 3: Saari 6 files create karo
-    #         print("[Card Flow]: Creating all 6 files...")
-
-    #         for key, (fid, fcp) in FCP_DEFS.items():
-    #             print(f"Creating File {key} ({fid})...")
-    #             createdFile = self.create_file_common(conn, fid, fcp)
-    #             if createdFile == True:
-    #                 self.write_from_db(conn, fid, fcp, db_conn)
-              
-    #         return True
-    #     else:
-    #         print("\n[Card Flow]: MF -> YES (Present). Checking all 6 files...")
-    #         # Step 5: Agar MF pehle se hai to saari 6 files check karo
-    #         files_status = self.check_all_6_files(conn)
-    #         formatted_files = []
-    #         # Jo files nahi hain, unhe create karo
-    #         for key, info in files_status.items():
-    #             fid, fcp = FCP_DEFS[key]
-    #             if not info["exists"]:
-    #                 print(f"Missing file detected: {key} ({info['desc']}). Creating now...")
-    #                 fid, fcp = FCP_DEFS[key]
-    #                 createdFile = self.create_file_common(conn, fid, fcp)
-    #                 if createdFile == True:
-    #                     self.write_from_db(conn, fid, fcp, db_conn)
-    #             # elif fid == "0008":
-    #             #     self.write_from_db(conn, fid, fcp, db_conn)
-
-    #             formatted_files.append({
-    #                 "file_id": info["file_id"],
-    #                 "name": f"File {key} - {info['desc']}",
-    #                 "label": f"{info['desc']} • {'EXISTS' if info['exists'] else 'NOT FOUND'}",
-    #                 "exists": info["exists"]
-    #             })
-    #         return formatted_files
     
 
     # =========================================================================
     # 5. Verify and Create MF 
     # =========================================================================
-    def Verify_and_create_mf(self, conn, db_conn):
+    def Verify_and_create_mf(self, conn, db_conn, user_id):
         """
         1. Check MF (3F00)
         2. Blank card hai to saari files create karega -> status: 'CREATED'
@@ -413,15 +510,17 @@ class ACR1281Service:
         - Jo missing thi aur bani -> status: 'CREATED'
         """
         FCP_DEFS = {
-            "01": ("0001", "6214820101830200018A01018C087FFF000000000000", "Pin"),
-            "02": ("0002", "6214820101830200028A01018C087FFF000000000000", "Keys"),
-            "03": ("0003", "6214820101830200038A01018C087FFF000000000000", "File Permission"),
-            "04": ("0004", "6214820101830200048A01018C087FFF000000000000", "Profile Data"),
-            "05": ("0005", "6214820101830200058A01018C087FFF000000000000", "Other Data"),
-            "06": ("0006", "6214820101830200068A01018C087FFF000000000000", "Fingerprint"),
-            "07": ("0007", "6212820101830200078002140D8A01018C020100", "User Data"),
-            "08": ("0008", "6212820101830200088002140D8A01018C020100", "Biometric"),
-            "09": ("0009", "6212820101830200098002140D8A01018C020100", "Complete Data")
+            # "01": ("3F01", "6214820101830200018A01018C087FFF000000000000", "Pin"), # Not Delete
+            "02": ("3F02", "621282050C4100200583023F028A01018C024000", "Keys"), # allowed  Delete
+            "03": ("3F03", "62128205044100400583023F038A01018C024000", "File Permission") # allowed Delete
+            # "04": ("3F04", "6214820101830200048A01018C087FFF000000000000", "Profile Data"), # Not Delete
+            # "05": ("3F05", "6214820101830200058A01018C087FFF000000000000", "Other Data"), # Not Delete
+            # "06": ("3F06", "6214820101830200068A01018C087FFF000000000000", "Fingerprint"), # Not Delete
+            # "07": ("3F07", "6212820101830200078002140D8A01018C020100", "User Data"),
+            # "08": ("3F08", "6212820101830200088002140D8A01018C020100", "Biometric"),
+            # "09": ("3F09", "6212820101830200098002140D8A01018C020100", "Complete Data"),
+            # "10": ("3F0A", "62128201018302000A8002140D8A01018C024000", "Custom Test File"), # Allow Delete
+            # "11": ("3F0B", "62128201018302000B8002140D8A01018C024000", "New Keys File")  # Allow Delete
         }
 
         formatted_files = []
@@ -432,8 +531,10 @@ class ACR1281Service:
         # -----------------------------------------------------------------
         # CASE 1: Card Blank hai (MF nahi mila) -> Saari nayi banengi
         # -----------------------------------------------------------------
+        
         if not mf_present:
             print("\n[Card Flow]: MF NOT found! Creating New Card Architecture...")
+            
             if not self.create_mf(conn):
                 print("[Error]: MF creation failed!")
                 return []
@@ -442,11 +543,13 @@ class ACR1281Service:
                 print(f"Creating File {key} ({fid})...")
                 created = self.create_file_common(conn, fid, fcp)
                 if created:
-                    self.write_from_db(conn, fid, fcp, db_conn)
+                    self.write_from_db(conn, fid, fcp, db_conn, user_id)
                     status_text = "CREATED"
                 else:
                     status_text = "FAILED"
 
+                conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
+                conn.transmit([0x00, 0x44, 0x00, 0x00])
                 formatted_files.append({
                     "file_id": fid,
                     "name": f"File {key} - {desc}",
@@ -463,7 +566,7 @@ class ACR1281Service:
         else:
             print("\n[Card Flow]: MF -> YES (Present). Checking all files...")
             files_status = self.check_all_6_files(conn)
-
+            breakpoint()
             for key, (fid, fcp, desc) in FCP_DEFS.items():
                 info = files_status.get(key, {})
                 already_exists = info.get("exists", False)
@@ -475,15 +578,20 @@ class ACR1281Service:
                 else:
                     # Missing thi, ab create karo
                     print(f"Missing file detected: {key} ({desc}). Creating now...")
+                    breakpoint()
                     created = self.create_file_common(conn, fid, fcp)
+                    breakpoint()
                     if created:
-                        self.write_from_db(conn, fid, fcp, db_conn)
+                        self.write_from_db(conn, fid, fcp, db_conn, user_id)
                         status_text = "CREATED"
                         is_ok = True
                     else:
                         status_text = "FAILED"
                         is_ok = False
-
+                
+                self.write_from_db(conn, fid, fcp, db_conn, user_id)
+                # conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
+                # conn.transmit([0x00, 0x44, 0x00, 0x00])
                 formatted_files.append({
                     "file_id": fid,
                     "name": f"File {key} - {desc}",
@@ -494,10 +602,52 @@ class ACR1281Service:
 
             return formatted_files
 
+    def delete_file(self, conn, file_id):
+        """
+        SCOSTA / ISO 7816-9: Delete a specific EF file
+        :param file_id: File ID hex string jaise "0007", "0001"
+        """
+        if not file_id:
+            return False
+        try:
+            # Step 1: Pehle Parent Directory (MF: 3F00) select karo
+            apdu_select_mf = [0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00]
+            data, sw1, sw2 = conn.transmit(apdu_select_mf)
+            
+            if sw1 != 0x90 or sw2 != 0x00:
+                print(f"[Delete Error]: MF Select failed ({sw1:02X} {sw2:02X})")
+                return False
+
+            # Step 2: File ID ke 2 bytes nikalo (jaise "0007" -> [0x00, 0x07])
+            fid = bytes.fromhex(file_id)
+
+            # Step 3: DELETE FILE APDU: 00 E4 00 00 02 <FID>
+            delete_apdu = [0x00, 0xE4, 0x00, 0x00, 0x02, fid[0], fid[1]]
+            data, sw1, sw2 = conn.transmit(delete_apdu)
+            print(f"[Delete APDU]: File  {file_id} -> Status:- {sw1:02X} {sw2:02X}- {delete_apdu}")
+            breakpoint()
+
+            if sw1 == 0x90 and sw2 == 0x00:
+                print(f"[Success]: File {file_id} successfully deleted from card.")
+                return True
+            elif sw1 == 0x6A and sw2 == 0x82:
+                print(f"[Warning]: File {file_id} NOT found on card.")
+                return False
+            elif sw1 == 0x69 and sw2 in (0x82, 0x85):
+                print(f"[Security Error]: File {file_id} delete permission not satisfied (Access Denied).")
+                return False
+            else:
+                print(f"[Error]: Delete failed with code: {sw1:02X} {sw2:02X}")
+                return False
+        except Exception as e:
+            print(f"[Delete Exception]: {e}")
+            return False
+
 
     def parse_and_extract(self, raw_bytes):
             """Tumhara bytearray -> dict + photo"""
             raw = bytes(raw_bytes)
+            
             # 1. Saare printable strings nikalo (len >= 2 taaki 'B+' miss na ho)
             strings = []
             temp = ""
@@ -562,7 +712,7 @@ class ACR1281Service:
 
                     # Offset 256 se kam hai to SFI 4 se padho
                     if offset < 256:
-                        p1 = 0x89  # 0x80 | 9
+                        p1 = 0x84  # 0x80 | 9
                         cmd = [0x00, 0xB0, p1, p2, CHUNK]
                     else:
                         # 256 ke baad SFI wala method fail hota hai
@@ -643,8 +793,8 @@ class ACR1281Service:
             print(f"  ATR: {atr}") 
 
             # SCOSTA File read karo
-            raw_file = self.read_scosta_file(conn)
             
+            raw_file = self.read_scosta_file(conn)
             parsed, photo_bytes = self.parse_and_extract(raw_file)
         
             # 1. photo_bytes ko Base64 string me badlo

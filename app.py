@@ -65,11 +65,13 @@ from flask_cors import CORS
 import threading, time, os
 import psycopg2
 from acr1281_reader import ACR1281Service
+from authCard import *
 
 app = Flask(__name__)
 CORS(app)
 socketio = SocketIO(app, cors_allowed_origins="*", async_mode='threading')
 service = ACR1281Service()
+auth = SecureAuth()
 scan_lock = threading.Lock()          # reader ko ek time par ek hi thread use kare
 
 
@@ -135,7 +137,7 @@ def list_user_files(user_id):
         conn = reader.createConnection()
         conn.connect()
         # 2. Files verify karo aur list receive karo
-        files = service.Verify_and_create_mf(conn, db_conn)
+        files = service.Verify_and_create_mf(conn, db_conn, user_id)
         # 3. YAHAN RETURN KARNA ZAROORI THA (Isi wajah se 500 error aa raha tha)
         return jsonify({"status": "success", "files": files})
     except Exception as e:
@@ -146,6 +148,28 @@ def list_user_files(user_id):
             cursor.close()
         if db_conn:
             db_conn.close()
+
+@app.route('/api/users/<user_id>/files/<file_id>', methods=['DELETE'])
+def list_user_delete_file(user_id, file_id):
+    try:
+        # 1. Reader se connect karo
+        reader = service.get_reader()
+        if not reader:
+            return jsonify({"status": "error", "message": "Reader not connected", "files": []})
+
+        conn = reader.createConnection()
+        conn.connect()
+
+        # 2. Card se file delete karo
+        is_deleted = service.delete_file(conn, file_id)
+        
+        if is_deleted:
+            return jsonify({"status": "success", "message": f"File {file_id} deleted successfully."})
+        else:
+            return jsonify({"status": "error", "message": f"Failed to delete file {file_id}."}), 400
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)})
+    
 
 
 @socketio.on('connect')
@@ -161,7 +185,6 @@ def handle_connect():
         emit('reader_status', {'connected': False, 'error': str(e)})
 
 
-
 def background_loop():
     last_uid = None
     last_status = None
@@ -172,9 +195,38 @@ def background_loop():
                 socketio.emit('reader_status', st)
                 last_status = st
 
+            # ========================================================
+            # 🛡️ MF Authentication (Sabse Pehle Authentication)
+            # ========================================================
             with scan_lock:
-                card = service.scan_card()
+                # 1. Jab naya card tap ho (last_uid None ho), tabhi Auth chalao
+                if last_uid is None:
+                    reader = service.get_reader()
+                    if not reader:
+                        time.sleep(0.5)
+                        continue
+                    conn = reader.createConnection()
+
+                    try:
+                        conn.connect()
+                        success, auth_msg = auth.authenticate_card(conn, key_no=0x01)
+                    except Exception:
+                        # Card nahi hai (Reader idle hai)
+                        continue
+                    finally:
+                        try:
+                            conn.disconnect()  # Zaroori: scan_card se pehle band karo
+                        except Exception:
+                            pass
+
+                    if not success:
+                        print(f"🚫 Card NAKLI / Auth Fail ({auth_msg}) - Card hatao")
+                        time.sleep(1)
+                        continue
+                    print("✅ Card ASLI hai - Ab SELECT / READ kar sakte ho")
+            card = service.scan_card()
             # User ka Data
+            
             if card and card.get('userdata'):
                 if card['uid'] != last_uid:
                     socketio.emit('card_detected', card)
