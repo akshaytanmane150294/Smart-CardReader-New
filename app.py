@@ -151,26 +151,41 @@ def list_user_files(user_id):
 
 @app.route('/api/users/<user_id>/files/<file_id>', methods=['DELETE'])
 def list_user_delete_file(user_id, file_id):
-    try:
-        # 1. Reader se connect karo
-        reader = service.get_reader()
-        if not reader:
-            return jsonify({"status": "error", "message": "Reader not connected", "files": []})
-
-        conn = reader.createConnection()
-        conn.connect()
-
-        # 2. Card se file delete karo
-        is_deleted = service.delete_file(conn, file_id)
-        
-        if is_deleted:
-            return jsonify({"status": "success", "message": f"File {file_id} deleted successfully."})
-        else:
-            return jsonify({"status": "error", "message": f"Failed to delete file {file_id}."}), 400
-    except Exception as e:
-        return jsonify({"status": "error", "message": str(e)})
     
-
+    data = request.get_json(silent=True) or {}
+    pin = str(data.get("pin", "")).strip()
+    if not pin:
+        return jsonify({"status": "error", "message": "PIN required"}), 400
+    with scan_lock:
+        temp_conn = None
+        try:
+            if service.conn:
+                conn = service.conn
+            else:
+                reader = service.get_reader()
+                if not reader:
+                    return jsonify({"status": "error", "message": "Reader not connected", "files": []}), 400
+                temp_conn = reader.createConnection()
+                temp_conn.connect()
+                conn = temp_conn
+            # 1. Pehle Card par PIN verify karo
+            pin_ok, pin_msg = auth.verify_pin(conn, pin=pin, pin_no=0x01)
+            if not pin_ok:
+                return jsonify({"status": "error", "message": pin_msg}), 401
+            # 2. PIN sahi hai -> Ab file delete karo
+            is_deleted = service.delete_file(conn, file_id)
+            if is_deleted:
+                return jsonify({"status": "success", "message": f"File {file_id} deleted successfully."})
+            return jsonify({"status": "error", "message": f"Failed to delete file {file_id}."}), 400
+        except Exception as e:
+            return jsonify({"status": "error", "message": str(e)}), 500
+        finally:
+            if temp_conn:
+                try:
+                    temp_conn.disconnect()
+                except Exception:
+                    pass
+    
 
 @socketio.on('connect')
 def handle_connect():
@@ -226,7 +241,7 @@ def background_loop():
                     print("✅ Card ASLI hai - Ab SELECT / READ kar sakte ho")
             card = service.scan_card()
             # User ka Data
-            
+
             if card and card.get('userdata'):
                 if card['uid'] != last_uid:
                     socketio.emit('card_detected', card)

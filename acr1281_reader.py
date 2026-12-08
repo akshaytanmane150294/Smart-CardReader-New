@@ -211,11 +211,11 @@ class ACR1281Service:
         """Saari 6 files ka status check karta hai"""
         # File ID mappings
         file_defs = [
-            # {"name": "01", "fid": "3F01", "desc": "Pin"},
+            {"name": "01", "fid": "3F01", "desc": "Pin"},
             {"name": "02", "fid": "3F02", "desc": "Keys"},
-            {"name": "03", "fid": "3F03", "desc": "File Permission"}
-            # {"name": "04", "fid": "3F04", "desc": "Profile Data"},
-            # {"name": "05", "fid": "3F05", "desc": "Other Data"},
+            {"name": "03", "fid": "3F03", "desc": "File Permission"},
+            {"name": "04", "fid": "3F04", "desc": "Profile Data"},
+            {"name": "05", "fid": "3F05", "desc": "Other Data"}
             # {"name": "06", "fid": "3F06", "desc": "Fingerprint"},
             # {"name": "07", "fid": "3F07", "desc": "User Data"},
             # {"name": "08", "fid": "3F08", "desc": "Biometric"},
@@ -261,7 +261,6 @@ class ACR1281Service:
         """DB fields ko combine karke 5133 bytes ka buffer banata hai"""
         import base64
         buf = bytearray()
-
        
         cur = db_conn.cursor()
         cur.execute("SELECT * FROM cards WHERE uid = %s", (user_id,))
@@ -282,7 +281,6 @@ class ACR1281Service:
         tlv_data += self.make_tlv(0x0C, row[12]) # Authority
         tlv_data += self.make_tlv(0x0D, row[13]) # ATR
         tlv_data += self.make_tlv(0x0E, base64.b64decode(row[14])) # photo
-
 
         print(f"Total Profile Data Size  = {len(tlv_data)} Bytes")  # ~ 220 Bytes aayega
         # print(tlv_data.hex())
@@ -453,7 +451,7 @@ class ACR1281Service:
             # Step 5: 3F03 ko Activate karo (Creation 01 -> Operational 05)
             data, sw1, sw2 = conn.transmit([0x00, 0x44, 0x00, 0x0C, 0x02, 0x3F, 0x03])
             print(f"[3F03 Activate Status]: {sw1:02X} {sw2:02X}")
-            breakpoint()
+            
             if sw1 == 0x90 and sw2 == 0x00:
                 print("🎉 SUCCESS: 3F03 Security Environment uploaded & activated!")
                 return True
@@ -463,6 +461,48 @@ class ACR1281Service:
 
         except Exception as e:
             print(f"[3F03 Exception]: {e}")
+            return False
+
+
+    def build_pin_bytes(self, conn, fid, fcp, db_conn, user_id):
+        """
+        SCOSTA EF1 (3F01) mein PIN Record upload & activate karta hai
+        """
+        try:
+            print("\n[PIN]: Uploading PIN to File 3F01...")
+
+            # Step 1: Parent MF -> 3F01 select karo
+            conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
+            data, sw1, sw2 = conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x01])
+            if sw1 != 0x90 or sw2 != 0x00:
+                print(f"[Error]: File 3F01 select failed ({sw1:02X} {sw2:02X})")
+                return False
+
+            pin = "1234"
+            # Step 2: SCOSTA PIN Packet (81 = PIN#1 Valid, 33 = 3/3 Retries, ASCII PIN)
+            pin_packet = bytes.fromhex("8133") + pin.encode("ascii")  # 813331323334
+
+            # Step 3: Pehle UPDATE RECORD (00 DC 01 04), khali ho (6A 83) to APPEND RECORD (00 E2)
+            apdu_write = [0x00, 0xDC, 0x01, 0x04, len(pin_packet)] + list(pin_packet)
+            data, sw1, sw2 = conn.transmit(apdu_write)
+
+            if sw1 == 0x6A and sw2 == 0x83:
+                apdu_write = [0x00, 0xE2, 0x00, 0x00, len(pin_packet)] + list(pin_packet)
+                data, sw1, sw2 = conn.transmit(apdu_write)
+
+            print(f"[PIN Upload Status]: {sw1:02X} {sw2:02X}")
+
+            if sw1 == 0x90 and sw2 == 0x00:
+                # Step 4: 3F01 ko Activate karo (Creation 01 -> Operational 05)
+                conn.transmit([0x00, 0x44, 0x00, 0x0C, 0x02, 0x3F, 0x01])
+                print("🎉 SUCCESS: PIN successfully File 3F01 mein upload ho gaya!")
+                return True
+            else:
+                print(f"❌ FAILED: PIN upload reject ho gaya ({sw1:02X} {sw2:02X})")
+                return False
+
+        except Exception as e:
+            print(f"[PIN Exception]: {e}")
             return False
 
 
@@ -482,14 +522,17 @@ class ACR1281Service:
                 # 2. File 0004 me write karo
                 ok = self.write_file_data(conn, fid, profile_bytes)
             
-            # 2. Keys File  Data Pack karo (5133 bytes)
-            elif fid == '3F02':
+            elif fid == '3F01':
                 breakpoint()
-                ok = self.build_UserCard_keys_bytes(conn, fid, fcp, db_conn, user_id)
+                ok = self.build_pin_bytes(conn, fid, fcp, db_conn, user_id)
                 breakpoint()
 
+            # 2. Keys File  Data Pack karo (5133 bytes)
+            elif fid == '3F02':
+                ok = self.build_UserCard_keys_bytes(conn, fid, fcp, db_conn, user_id)
+                
+
             elif fid == '3F03':
-                breakpoint()
                 ok = self.build_FilePermission_bytes(conn, fid, fcp, db_conn, user_id)
 
             return ok
@@ -510,24 +553,24 @@ class ACR1281Service:
         - Jo missing thi aur bani -> status: 'CREATED'
         """
         FCP_DEFS = {
-            # "01": ("3F01", "6214820101830200018A01018C087FFF000000000000", "Pin"), # Not Delete
+            "01": ("3F01", "621282050C4100200583023F018A01018C024000", "Pin"), # allowed  Delete
             "02": ("3F02", "621282050C4100200583023F028A01018C024000", "Keys"), # allowed  Delete
-            "03": ("3F03", "62128205044100400583023F038A01018C024000", "File Permission") # allowed Delete
-            # "04": ("3F04", "6214820101830200048A01018C087FFF000000000000", "Profile Data"), # Not Delete
-            # "05": ("3F05", "6214820101830200058A01018C087FFF000000000000", "Other Data"), # Not Delete
+            "03": ("3F03", "62128205044100400583023F038A01018C024000", "File Permission"), # allowed Delete
+            "04": ("3F04", "621282010183023F04800214B48A01018C024000", "Profile Data"), # allowed Delete
+            "05": ("3F05", "621282010183023F05800214B48A01018C024000", "Other Data"), # allowed Delete
+           
             # "06": ("3F06", "6214820101830200068A01018C087FFF000000000000", "Fingerprint"), # Not Delete
             # "07": ("3F07", "6212820101830200078002140D8A01018C020100", "User Data"),
             # "08": ("3F08", "6212820101830200088002140D8A01018C020100", "Biometric"),
             # "09": ("3F09", "6212820101830200098002140D8A01018C020100", "Complete Data"),
             # "10": ("3F0A", "62128201018302000A8002140D8A01018C024000", "Custom Test File"), # Allow Delete
-            # "11": ("3F0B", "62128201018302000B8002140D8A01018C024000", "New Keys File")  # Allow Delete
+            # "11": ("3F0B", "6212 820101 8302000B 8002140D 8A0101 8C024000", "New Keys File")  # Allow Delete
         }
 
         formatted_files = []
 
         # Step 1: MF check karo
         mf_present = self.check_mf_exists(conn)
-
         # -----------------------------------------------------------------
         # CASE 1: Card Blank hai (MF nahi mila) -> Saari nayi banengi
         # -----------------------------------------------------------------
@@ -566,7 +609,7 @@ class ACR1281Service:
         else:
             print("\n[Card Flow]: MF -> YES (Present). Checking all files...")
             files_status = self.check_all_6_files(conn)
-            breakpoint()
+            
             for key, (fid, fcp, desc) in FCP_DEFS.items():
                 info = files_status.get(key, {})
                 already_exists = info.get("exists", False)
@@ -578,9 +621,7 @@ class ACR1281Service:
                 else:
                     # Missing thi, ab create karo
                     print(f"Missing file detected: {key} ({desc}). Creating now...")
-                    breakpoint()
                     created = self.create_file_common(conn, fid, fcp)
-                    breakpoint()
                     if created:
                         self.write_from_db(conn, fid, fcp, db_conn, user_id)
                         status_text = "CREATED"
@@ -589,7 +630,7 @@ class ACR1281Service:
                         status_text = "FAILED"
                         is_ok = False
                 
-                self.write_from_db(conn, fid, fcp, db_conn, user_id)
+                # self.write_from_db(conn, fid, fcp, db_conn, user_id)
                 # conn.transmit([0x00, 0xA4, 0x00, 0x00, 0x02, 0x3F, 0x00])
                 # conn.transmit([0x00, 0x44, 0x00, 0x00])
                 formatted_files.append({
@@ -625,7 +666,7 @@ class ACR1281Service:
             delete_apdu = [0x00, 0xE4, 0x00, 0x00, 0x02, fid[0], fid[1]]
             data, sw1, sw2 = conn.transmit(delete_apdu)
             print(f"[Delete APDU]: File  {file_id} -> Status:- {sw1:02X} {sw2:02X}- {delete_apdu}")
-            breakpoint()
+            
 
             if sw1 == 0x90 and sw2 == 0x00:
                 print(f"[Success]: File {file_id} successfully deleted from card.")

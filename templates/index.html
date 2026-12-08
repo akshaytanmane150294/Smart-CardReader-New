@@ -764,10 +764,30 @@
             } catch (e) { box.innerHTML = '<div class="file-item"><span>Backend me /api/users/.../files API nahi mila.</span></div>'; }
         }
 
+        // async function deleteFile(fid) {
+        //     if (!confirm(fid + ' delete karna hai?')) return;
+        //     try { await fetch(`/api/users/${encodeURIComponent(currentUserId)}/files/${encodeURIComponent(fid)}`, { method: 'DELETE' }); await refreshFiles(); }
+        //     catch (e) { alert('Delete API backend me nahi hai'); }
+        // }
+
         async function deleteFile(fid) {
-            if (!confirm(fid + ' delete karna hai?')) return;
-            try { await fetch(`/api/users/${encodeURIComponent(currentUserId)}/files/${encodeURIComponent(fid)}`, { method: 'DELETE' }); await refreshFiles(); }
-            catch (e) { alert('Delete API backend me nahi hai'); }
+            const pin = prompt(fid + ': PIN Required For Delete File');
+            if (pin === null || !pin.trim()) return;
+            try {
+                const res = await fetch(`/api/users/${encodeURIComponent(currentUserId)}/files/${encodeURIComponent(fid)}`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pin: pin.trim() })
+                });
+                const out = await res.json();
+                if (!res.ok) {
+                    alert(out.message || 'Delete failed');
+                    return;
+                }
+                await refreshFiles();
+            } catch (e) {
+                alert('Delete API error');
+            }
         }
     </script>
 </body>
